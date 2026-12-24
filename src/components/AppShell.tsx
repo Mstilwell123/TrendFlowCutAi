@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/", label: "Upload" },
-  { href: "/review", label: "Review" },
-  { href: "/research", label: "Research" },
-  { href: "/jobs", label: "Pipeline" },
-  { href: "/billing", label: "Usage" },
+  { href: "/app", label: "Upload" },
+  { href: "/app/review", label: "Review" },
+  { href: "/app/research", label: "Research" },
+  { href: "/app/jobs", label: "Pipeline" },
+  { href: "/app/billing", label: "Usage" },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -16,14 +16,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="shell">
       <header className="topbar">
-        <Link href="/" className="brand">
+        <Link href="/app" className="brand">
           TrendFlow<span>.ai</span>
         </Link>
         <nav className="nav">
           {LINKS.map((link) => {
             const active =
-              link.href === "/"
-                ? pathname === "/"
+              link.href === "/app"
+                ? pathname === "/app"
                 : pathname.startsWith(link.href);
             return (
               <Link

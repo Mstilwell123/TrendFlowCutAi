@@ -73,7 +73,7 @@ export default function ReviewPage() {
                     : ""}
                 </div>
               </div>
-              <Link href={`/editor/${video.id}`}>Open editor</Link>
+              <Link href={`/app/editor/${video.id}`}>Open editor</Link>
             </div>
             {video.output_duration_sec ? (
               <video
@@ -124,7 +124,7 @@ export default function ReviewPage() {
               </button>
               {video.status === "approved" &&
                 video.approved_version === video.version && (
-                  <Link className="btn secondary" href={`/publish/${video.id}`}>
+                  <Link className="btn secondary" href={`/app/publish/${video.id}`}>
                     Download kit
                   </Link>
                 )}

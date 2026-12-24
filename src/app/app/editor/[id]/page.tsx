@@ -117,7 +117,7 @@ export default function EditorPage() {
   return (
     <div>
       <p className="muted">
-        <Link href="/">Upload</Link> / Editor
+        <Link href="/app">Upload</Link> / Editor
       </p>
       <h1>{data.video.title}</h1>
       <p className="lede">
@@ -284,7 +284,7 @@ export default function EditorPage() {
               <button className="btn" disabled={busy || processing} onClick={rerender}>
                 {busy ? "Working…" : "Re-render"}
               </button>
-              <Link className="btn secondary" href="/review">
+              <Link className="btn secondary" href="/app/review">
                 Open review queue
               </Link>
             </div>

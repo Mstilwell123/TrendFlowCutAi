@@ -53,7 +53,7 @@ export default function PublishPage() {
         </div>
       )}
       <p style={{ marginTop: 16 }}>
-        <Link href="/review">Back to review queue</Link>
+        <Link href="/app/review">Back to review queue</Link>
       </p>
     </div>
   );

@@ -46,7 +46,7 @@ export default function JobsPage() {
               <strong>
                 Job {job.id.slice(0, 8)} · {job.status}
               </strong>
-              <Link href={`/editor/${job.video_id}`}>Open video</Link>
+              <Link href={`/app/editor/${job.video_id}`}>Open video</Link>
             </div>
             {job.error && <p style={{ color: "var(--danger)" }}>{job.error}</p>}
             <table>
