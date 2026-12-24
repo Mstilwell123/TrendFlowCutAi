@@ -45,6 +45,7 @@ export type PlanCutsInput = {
   retakes: RetakeSpan[];
   minSilenceSec?: number;
   padSec?: number;
+  demoMarkers?: TimeRange[];
 };
 
 export type PlanCutsResult = {

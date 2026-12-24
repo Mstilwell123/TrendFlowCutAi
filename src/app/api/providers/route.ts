@@ -11,9 +11,15 @@ export async function GET() {
       ? { provider: "Deepgram Nova-3", mode: "live" }
       : { provider: "faster-whisper (local fallback)", mode: "fallback" },
     silence: { provider: "Silero VAD", mode: "live", fallback: "FFmpeg silencedetect" },
-    retake: available.llm
-      ? { provider: "LLM retake pass", mode: "live" }
+    retake: process.env.XAI_API_KEY
+      ? { provider: "Grok Bot", mode: "live" }
       : { provider: "Rule-based retake pass (local fallback)", mode: "fallback" },
+    writer: process.env.XAI_API_KEY
+      ? { provider: "Grok Bot", mode: "live" }
+      : { provider: "Template fallback", mode: "fallback" },
+    silentFootage: process.env.XAI_API_KEY
+      ? { provider: "Grok Bot", mode: "live" }
+      : { provider: "Demo marker fallback", mode: "fallback" },
     render: available.modal
       ? {
           provider: "Local FFmpeg (preview). Modal token is present but production rendering stays off in this build.",

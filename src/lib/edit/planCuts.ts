@@ -1,3 +1,4 @@
+import { protectDemoFootage } from "../seller/demoProtect";
 import { findFillerCuts } from "./fillers";
 import { findSilenceCuts } from "./silence";
 import { retakeCutsFromSpans } from "./retakes";
@@ -111,8 +112,11 @@ export function planCuts(input: PlanCutsInput): PlanCutsResult {
     input.padSec,
   );
   const retakeCuts = retakeCutsFromSpans(input.retakes);
-  const cuts = mergeCuts([...retakeCuts, ...fillerCuts, ...silenceCuts]).filter(
-    (cut) => cut.start < duration && cut.end > 0,
+  const cuts = protectDemoFootage(
+    mergeCuts([...retakeCuts, ...fillerCuts, ...silenceCuts]).filter(
+      (cut) => cut.start < duration && cut.end > 0,
+    ),
+    input.demoMarkers || [],
   );
 
   return {

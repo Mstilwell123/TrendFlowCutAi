@@ -103,6 +103,73 @@ CREATE TABLE IF NOT EXISTS research_items (
   source TEXT NOT NULL,
   sample INTEGER NOT NULL DEFAULT 1
 );
+
+CREATE TABLE IF NOT EXISTS seller_offer (
+  id TEXT PRIMARY KEY,
+  product TEXT NOT NULL,
+  price TEXT NOT NULL,
+  action TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS batches (
+  id TEXT PRIMARY KEY,
+  product TEXT NOT NULL,
+  price TEXT NOT NULL,
+  action TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS batch_items (
+  id TEXT PRIMARY KEY,
+  batch_id TEXT NOT NULL,
+  video_id TEXT NOT NULL,
+  sort_order INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS demo_markers (
+  id TEXT PRIMARY KEY,
+  video_id TEXT NOT NULL,
+  start_sec REAL NOT NULL,
+  end_sec REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS edit_versions (
+  id TEXT PRIMARY KEY,
+  video_id TEXT NOT NULL,
+  version_index INTEGER NOT NULL,
+  label TEXT NOT NULL,
+  output_path TEXT,
+  duration_sec REAL,
+  opening TEXT NOT NULL,
+  ending TEXT NOT NULL,
+  caption_text TEXT NOT NULL,
+  approved INTEGER NOT NULL DEFAULT 0,
+  approval_hash TEXT,
+  send_key TEXT
+);
+
+CREATE TABLE IF NOT EXISTS post_drafts (
+  id TEXT PRIMARY KEY,
+  edit_version_id TEXT NOT NULL,
+  platform TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  source TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS send_attempts (
+  id TEXT PRIMARY KEY,
+  send_key TEXT NOT NULL,
+  edit_version_id TEXT NOT NULL,
+  platform TEXT NOT NULL,
+  status TEXT NOT NULL,
+  detail TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE(send_key, platform)
+);
 `;
 
 const SAMPLE_RESEARCH = [

@@ -13,7 +13,7 @@ function llmConfig(): { url: string; key: string; model: string; provider: strin
       url: "https://api.x.ai/v1/chat/completions",
       key: process.env.XAI_API_KEY,
       model: process.env.XAI_MODEL || "grok-4-1-fast-non-reasoning",
-      provider: "xai-llm",
+      provider: "Grok Bot",
     };
   }
   if (process.env.OPENAI_API_KEY) {

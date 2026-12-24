@@ -7,6 +7,14 @@ import type { CaptionStyle } from "../edit/captions";
 import type { EditSegment } from "../edit/types";
 import { extractWav, ffprobeJson } from "../ffmpeg";
 import { detectRetakes } from "../providers/retake";
+import { checkSilentFootage } from "../providers/silentFootage";
+import { finishSellerVersions } from "../seller/finish";
+import {
+  batchForVideo,
+  clearVideoApprovals,
+  listDemoMarkers,
+  replaceDemoMarkers,
+} from "../seller/store";
 import { planVerticalCrop } from "../providers/reframe";
 import { getRenderer } from "../providers/renderer";
 import { transcribeMedia } from "../providers/transcription";
@@ -137,6 +145,7 @@ export async function renderCurrentEdit(videoId: string, jobId?: string): Promis
     approved_version: null,
     error: null,
   });
+  clearVideoApprovals(videoId);
   replaceSegments(videoId, version, segments);
 
   const captionText = captionPlainText(cues);
@@ -226,11 +235,22 @@ export async function runPipeline(videoId: string): Promise<string> {
       `${retakes.retakes.length} retake span(s), mode ${retakes.mode}`,
     );
 
+    const sellerMarkers = listDemoMarkers(videoId);
+    const silentCheck = await checkSilentFootage(
+      sourcePath,
+      vad.silences,
+      work,
+      sellerMarkers,
+    );
+    if (silentCheck.demos.length > sellerMarkers.length) {
+      replaceDemoMarkers(videoId, silentCheck.demos);
+    }
     const planned = planCuts({
       duration: probe.duration,
       words: transcript.words,
       silences: vad.silences,
       retakes: retakes.retakes,
+      demoMarkers: silentCheck.demos,
     });
     replaceSegments(videoId, 0, planned.segments);
     const cutCount = planned.segments.filter((segment) => segment.action === "cut").length;
@@ -246,6 +266,10 @@ export async function runPipeline(videoId: string): Promise<string> {
         transcription: { provider: transcript.provider, mode: transcript.mode },
         silence: { provider: vad.provider, mode: vad.mode },
         retake: { provider: retakes.provider, mode: retakes.mode },
+        silentFootage: {
+          provider: silentCheck.provider,
+          mode: silentCheck.mode,
+        },
         render: { provider: "ffmpeg-local", mode: "fallback" },
       }),
     });
@@ -253,6 +277,9 @@ export async function runPipeline(videoId: string): Promise<string> {
     await withRetry(jobId, "reframe", async () => {
       await renderCurrentEdit(videoId, jobId);
     });
+    if (batchForVideo(videoId)) {
+      await finishSellerVersions(videoId);
+    }
 
     const finished = getVideo(videoId);
     if (!hasUsageForVideo(videoId) && finished?.duration_sec) {
@@ -296,7 +323,11 @@ export async function rerenderVideo(
   }
   replaceSegments(videoId, video.version, segments);
   updateVideo(videoId, { status: "processing", approved_version: null });
+  clearVideoApprovals(videoId);
   await renderCurrentEdit(videoId);
+  if (batchForVideo(videoId)) {
+    await finishSellerVersions(videoId);
+  }
 }
 
 export function newId(): string {

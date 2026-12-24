@@ -1,16 +1,20 @@
 # TrendFlow.ai
 
-TrendFlow.ai turns a raw talking-head clip into a vertical edit: silences, filler words, and retakes can be cut, captions are burned in from the kept words, and every proposed cut can be restored before review.
+TrendFlow.ai lets a seller talk, approve, and send. The main path is Talk, Approve, and Send. The editor stays available if you want to restore a cut.
 
 ## What this preview does
 
-1. Upload one clip or several clips.
-2. Transcribe with word timings.
-3. Cut silence, fillers (`um`, `uh`, `er`, repeated words), and retakes.
-4. Reframe to 9:16, keeping the speaker in frame when a face is found.
-5. Preview cuts on a timeline, restore or add cuts, and re-render.
-6. Review with Approve / Improve / Skip. Only Approve on the exact version unlocks the download kit.
-7. Show pipeline steps, proposed usage-capped plans, and a usage meter.
+1. Talk: film in the browser or upload up to 10 videos, and answer what you sell, the price, and what buyers should do.
+2. Approve a batch on one screen. Approval is tied to that exact video and its captions.
+3. Send records a dry-run for TikTok, YouTube, Instagram, Facebook, LinkedIn, and X while sending is off. The download kit is how you post until then.
+4. Upload one clip or several clips in the editor.
+5. Transcribe with word timings.
+6. Cut silence, fillers (`um`, `uh`, `er`, repeated words), and retakes. A marked silent demo is kept.
+7. Make three versions from one recording, each opening or ending differently.
+8. Reframe to 9:16, keeping the speaker in frame when a face is found.
+9. Preview cuts on a timeline, restore or add cuts, and re-render.
+10. Review with Approve / Improve / Skip. Only Approve on the exact version unlocks the download kit.
+11. Show pipeline steps, proposed usage-capped plans, and a usage meter.
 
 ## Providers
 
@@ -18,7 +22,10 @@ TrendFlow.ai turns a raw talking-head clip into a vertical edit: silences, fille
 | --- | --- | --- |
 | Transcription | Deepgram Nova-3 (`DEEPGRAM_API_KEY`) | local faster-whisper |
 | Silence | Silero VAD | FFmpeg `silencedetect` |
-| Retakes | LLM (`XAI_API_KEY`, `OPENAI_API_KEY`, or `GROQ_API_KEY`) | rule-based transcript pass |
+| Retakes | Grok Bot (`XAI_API_KEY`) | rule-based transcript pass |
+| Silent demo check | Grok Bot (`XAI_API_KEY`) | seller demo marker |
+| Post drafts | Grok Bot (`XAI_API_KEY`) | labeled template fallback |
+| Send | BulkPublish, only when `BULKPUBLISH_ENABLED=true` | labeled dry-run; nothing is posted |
 | Render | Local FFmpeg in this preview | Modal is the planned production renderer behind the same interface |
 
 The UI shows which mode ran. Failed jobs show the error and do not count as usage.
@@ -42,4 +49,4 @@ npm run build
 
 ## Billing and publishing
 
-Plans on the usage page are **PROPOSED**. `PUBLIC_BILLING_ENABLED` defaults to `false`. Whop checkout is an integration point only. Publishing is a download kit: approved video, caption text, and hashtags. There is no live posting.
+Plans on the usage page are **PROPOSED**. `PUBLIC_BILLING_ENABLED` defaults to `false`. Whop checkout is an integration point only. `BULKPUBLISH_ENABLED` defaults to `false`. Send records a dry-run and does not post to a real account. Until sending is enabled, the download kit is the way to post.

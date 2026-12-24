@@ -56,7 +56,17 @@ export function captionStyleName(style: CaptionStyle): string {
   return "Clean";
 }
 
-export function buildAssDocument(cues: CaptionCue[], style: CaptionStyle): string {
+export type OverlayCue = {
+  start: number;
+  end: number;
+  text: string;
+};
+
+export function buildAssDocument(
+  cues: CaptionCue[],
+  style: CaptionStyle,
+  overlays: OverlayCue[] = [],
+): string {
   const styles: Record<CaptionStyle, string> = {
     clean:
       "Style: Clean,DejaVu Sans,64,&H00FFFFFF,&H000000FF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,60,60,220,1",
@@ -66,12 +76,15 @@ export function buildAssDocument(cues: CaptionCue[], style: CaptionStyle): strin
       "Style: Boxed,DejaVu Sans,60,&H00FFFFFF,&H000000FF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,3,0,0,2,70,70,230,1",
   };
 
-  const events = cues
-    .map(
-      (cue) =>
-        `Dialogue: 0,${assTime(cue.start)},${assTime(cue.end)},${captionStyleName(style)},,0,0,0,,${escapeAss(cue.text)}`,
-    )
-    .join("\n");
+  const captionEvents = cues.map(
+    (cue) =>
+      `Dialogue: 0,${assTime(cue.start)},${assTime(cue.end)},${captionStyleName(style)},,0,0,0,,${escapeAss(cue.text)}`,
+  );
+  const overlayEvents = overlays.map(
+    (cue) =>
+      `Dialogue: 1,${assTime(cue.start)},${assTime(cue.end)},Card,,0,0,0,,${escapeAss(cue.text)}`,
+  );
+  const events = [...captionEvents, ...overlayEvents].join("\n");
 
   return `[Script Info]
 ScriptType: v4.00+
@@ -83,6 +96,7 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 ${styles[style]}
+Style: Card,DejaVu Sans,58,&H0000D7FF,&H000000FF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,8,70,70,160,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

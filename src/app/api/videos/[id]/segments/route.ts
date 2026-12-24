@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { addManualCut, restoreCut } from "@/lib/edit/restore";
 import type { EditSegment } from "@/lib/edit/types";
 import { jsonError } from "@/lib/http";
-import { getVideo, listSegments, replaceSegments } from "@/lib/repo";
+import { getVideo, listSegments, replaceSegments, updateVideo } from "@/lib/repo";
+import { clearVideoApprovals } from "@/lib/seller/store";
 import { safeId } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -42,5 +43,7 @@ export async function POST(
     segments = body.segments;
   }
   replaceSegments(id, video.version, segments);
-  return NextResponse.json({ segments });
+  clearVideoApprovals(id);
+  updateVideo(id, { approved_version: null, status: "ready_for_review" });
+  return NextResponse.json({ segments, approvalCleared: true });
 }
