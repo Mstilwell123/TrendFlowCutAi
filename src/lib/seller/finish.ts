@@ -25,6 +25,7 @@ import {
 } from "./store";
 import { activeCutTranscript } from "../edit/cutTranscript";
 import { planThreeVersions } from "./versions";
+import { applyVideoMotionTitle } from "../pipeline/artifacts";
 
 export async function finishSellerVersions(videoId: string): Promise<void> {
   const video = getVideo(videoId);
@@ -90,6 +91,7 @@ export async function finishSellerVersions(videoId: string): Promise<void> {
       });
     }
 
+    await applyVideoMotionTitle(videoId, outputPath);
     const probe = await ffprobeJson(outputPath);
     const id = uuid();
     saved.push({

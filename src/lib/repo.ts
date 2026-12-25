@@ -16,6 +16,10 @@ export type VideoRow = {
   version: number;
   approved_version: number | null;
   caption_style: string;
+  motion_title: string;
+  privacy_json: string | null;
+  privacy_ack: number;
+  contact_sheet_json: string | null;
   error: string | null;
   providers_json: string | null;
   transcript_json: string | null;
@@ -66,8 +70,8 @@ export function insertVideo(row: {
   const stamp = nowIso();
   getDb()
     .prepare(
-      `INSERT INTO videos (id, title, mode, status, version, caption_style, created_at, updated_at)
-       VALUES (?, ?, ?, 'uploaded', 0, 'clean', ?, ?)`,
+      `INSERT INTO videos (id, title, mode, status, version, caption_style, motion_title, privacy_ack, created_at, updated_at)
+       VALUES (?, ?, ?, 'uploaded', 0, 'clean', 'none', 0, ?, ?)`,
     )
     .run(row.id, row.title, row.mode, stamp, stamp);
 }
@@ -83,6 +87,7 @@ export function updateVideo(
     .prepare(
       `UPDATE videos SET title=?, mode=?, status=?, source_path=?, output_path=?, duration_sec=?,
        output_duration_sec=?, width=?, height=?, version=?, approved_version=?, caption_style=?,
+       motion_title=?, privacy_json=?, privacy_ack=?, contact_sheet_json=?,
        error=?, providers_json=?, transcript_json=?, improve_note=?, updated_at=? WHERE id=?`,
     )
     .run(
@@ -98,6 +103,10 @@ export function updateVideo(
       next.version,
       next.approved_version,
       next.caption_style,
+      next.motion_title || "none",
+      next.privacy_json,
+      next.privacy_ack ? 1 : 0,
+      next.contact_sheet_json,
       next.error,
       next.providers_json,
       next.transcript_json,

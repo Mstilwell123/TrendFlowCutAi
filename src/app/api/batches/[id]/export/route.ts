@@ -3,6 +3,7 @@ import { parseQuality } from "@/lib/edit/cutFilter";
 import { jsonError } from "@/lib/http";
 import { rerenderVideo } from "@/lib/pipeline/run";
 import { getVideo, listSegments } from "@/lib/repo";
+import { privacyExportBlock } from "@/lib/privacy/gate";
 import { getBatch, listBatchVideoIds } from "@/lib/seller/store";
 import { safeId } from "@/lib/storage";
 
@@ -30,6 +31,8 @@ export async function POST(
     const videoId = videoIds[index];
     const video = getVideo(videoId);
     if (!video) continue;
+    const blocked = await privacyExportBlock(videoId);
+    if (blocked) return jsonError(blocked, 409);
     await rerenderVideo(videoId, listSegments(videoId), undefined, quality);
     const fresh = getVideo(videoId);
     results.push({

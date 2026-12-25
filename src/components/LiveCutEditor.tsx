@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   clampPlayhead,
   keptSeconds,
@@ -42,6 +42,10 @@ export function LiveCutEditor({
   busy,
   onBusy,
   onReload,
+  overlay,
+  exportBlocked,
+  captionStyle,
+  motionTitle,
 }: {
   videoId: string;
   sourceMedia: string;
@@ -54,6 +58,10 @@ export function LiveCutEditor({
   busy: boolean;
   onBusy: (busy: boolean) => void;
   onReload: () => Promise<void>;
+  overlay?: ReactNode;
+  exportBlocked?: string | null;
+  captionStyle?: string;
+  motionTitle?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const timelineRef = useRef<HTMLDivElement | null>(null);
@@ -130,7 +138,7 @@ export function LiveCutEditor({
     const response = await fetch(`/api/videos/${videoId}/render`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ quality }),
+      body: JSON.stringify({ quality, captionStyle, motionTitle }),
     });
     const payload = await response.json();
     onBusy(false);
@@ -153,6 +161,7 @@ export function LiveCutEditor({
             playsInline
             controls
           />
+          {overlay}
         </div>
         <div className="chip-row" style={{ marginTop: 12 }}>
           <button
@@ -379,9 +388,15 @@ export function LiveCutEditor({
               ))}
             </select>
           </label>
-          <button className="btn" type="button" disabled={busy} onClick={exportCurrent}>
+          <button
+            className="btn"
+            type="button"
+            disabled={busy || Boolean(exportBlocked)}
+            onClick={exportCurrent}
+          >
             Export MP4
           </button>
+          {exportBlocked ? <p className="seller-error">{exportBlocked}</p> : null}
           <a className="btn secondary" href={`/api/videos/${videoId}/media?kind=output`} download>
             Download edited video
           </a>

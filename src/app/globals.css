@@ -266,6 +266,7 @@ textarea {
 .video-frame,
 .seller-camera,
 .preview-phone {
+  position: relative;
   width: min(320px, 100%);
   aspect-ratio: 9 / 16;
   background: #1c1917;
@@ -603,6 +604,97 @@ td {
   padding: 20px;
 }
 
+.upgrade-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.mic-check {
+  display: grid;
+  gap: 10px;
+}
+
+.mic-meter {
+  height: 10px;
+  border-radius: 999px;
+  background: #efe7d8;
+  overflow: hidden;
+}
+
+.mic-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.mic-result {
+  margin: 0;
+  font-weight: 700;
+}
+
+.mic-result.good {
+  color: var(--accent);
+}
+
+.mic-result.too_quiet,
+.mic-result.clipping {
+  color: var(--danger);
+}
+
+.privacy-card.clean {
+  border-color: #b7d8d2;
+}
+
+.privacy-card.flagged,
+.privacy-card.error {
+  border-color: #e2b4b4;
+}
+
+.privacy-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.privacy-list li {
+  margin-bottom: 8px;
+}
+
+.privacy-list span {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.contact-sheet-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  background: #efeae0;
+}
+
+.contact-sheet-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+
+.contact-sheet-times li {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.preview-phone .hf-stage {
+  position: absolute;
+  inset: 0;
+}
+
 @media (min-width: 900px) {
   .talk-layout,
   .check-layout,
@@ -618,6 +710,10 @@ td {
 
   .connection-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .upgrade-grid {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
