@@ -30,11 +30,7 @@ export const config = {
 export function providerAvailability() {
   return {
     deepgram: Boolean(process.env.DEEPGRAM_API_KEY),
-    llm: Boolean(
-      process.env.XAI_API_KEY ||
-        process.env.OPENAI_API_KEY ||
-        process.env.GROQ_API_KEY,
-    ),
+    llm: Boolean(process.env.GROK_BOT_API_KEY || process.env.XAI_API_KEY),
     modal: Boolean(process.env.MODAL_TOKEN),
     sileroModel: true,
     publicBillingEnabled: config.publicBillingEnabled,

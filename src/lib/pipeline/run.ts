@@ -2,7 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { v4 as uuid } from "uuid";
 import { buildAssDocument, buildCaptionCues, captionPlainText } from "../edit/captions";
+import { saveVideoAnalysis, getVideoAnalysis } from "../edit/analysisStore";
 import { planCuts } from "../edit/planCuts";
+import { parseTightness, TIGHTNESS_SILENCE } from "../edit/tightness";
+import { parseQuality, type ExportQuality } from "../edit/cutFilter";
 import type { CaptionStyle } from "../edit/captions";
 import type { EditSegment } from "../edit/types";
 import { extractWav, ffprobeJson } from "../ffmpeg";
@@ -85,7 +88,11 @@ function markStep(
   });
 }
 
-export async function renderCurrentEdit(videoId: string, jobId?: string): Promise<void> {
+export async function renderCurrentEdit(
+  videoId: string,
+  jobId?: string,
+  qualityValue?: string,
+): Promise<void> {
   const video = getVideo(videoId);
   if (!video || !video.source_path) throw new Error("Video source missing");
   const segments = listSegments(videoId);
@@ -120,12 +127,14 @@ export async function renderCurrentEdit(videoId: string, jobId?: string): Promis
     `${videoId}_v${version}.mp4`,
   );
   const renderer = getRenderer();
+  const quality: ExportQuality = parseQuality(qualityValue);
   const rendered = await renderer.render({
     sourcePath: video.source_path,
     outputPath,
     segments,
     cropFilter: crop.crop,
     assPath,
+    quality,
   });
   const probe = await ffprobeJson(outputPath);
   if (jobId) {
@@ -245,12 +254,21 @@ export async function runPipeline(videoId: string): Promise<string> {
     if (silentCheck.demos.length > sellerMarkers.length) {
       replaceDemoMarkers(videoId, silentCheck.demos);
     }
+    const tightness = parseTightness(getVideoAnalysis(videoId).tightness);
+    const silencePrefs = TIGHTNESS_SILENCE[tightness];
+    saveVideoAnalysis(videoId, {
+      silences: vad.silences,
+      retakes: retakes.retakes,
+      tightness,
+    });
     const planned = planCuts({
       duration: probe.duration,
       words: transcript.words,
       silences: vad.silences,
       retakes: retakes.retakes,
       demoMarkers: silentCheck.demos,
+      minSilenceSec: silencePrefs.minSilenceSec,
+      padSec: silencePrefs.padSec,
     });
     replaceSegments(videoId, 0, planned.segments);
     const cutCount = planned.segments.filter((segment) => segment.action === "cut").length;
@@ -311,10 +329,35 @@ export async function runPipeline(videoId: string): Promise<string> {
   }
 }
 
+export async function replanWithTightness(
+  videoId: string,
+  tightnessValue: string,
+): Promise<void> {
+  const video = getVideo(videoId);
+  if (!video) throw new Error("Video not found");
+  const transcript = parseTranscript(video);
+  const analysis = getVideoAnalysis(videoId);
+  const tightness = parseTightness(tightnessValue);
+  const silencePrefs = TIGHTNESS_SILENCE[tightness];
+  saveVideoAnalysis(videoId, { ...analysis, tightness });
+  const planned = planCuts({
+    duration: video.duration_sec || 0,
+    words: transcript.words,
+    silences: analysis.silences,
+    retakes: analysis.retakes,
+    demoMarkers: listDemoMarkers(videoId),
+    minSilenceSec: silencePrefs.minSilenceSec,
+    padSec: silencePrefs.padSec,
+  });
+  replaceSegments(videoId, video.version, planned.segments);
+  await rerenderVideo(videoId, planned.segments);
+}
+
 export async function rerenderVideo(
   videoId: string,
   segments: EditSegment[],
   captionStyle?: string,
+  quality?: string,
 ): Promise<void> {
   const video = getVideo(videoId);
   if (!video) throw new Error("Video not found");
@@ -324,7 +367,7 @@ export async function rerenderVideo(
   replaceSegments(videoId, video.version, segments);
   updateVideo(videoId, { status: "processing", approved_version: null });
   clearVideoApprovals(videoId);
-  await renderCurrentEdit(videoId);
+  await renderCurrentEdit(videoId, undefined, quality);
   if (batchForVideo(videoId)) {
     await finishSellerVersions(videoId);
   }

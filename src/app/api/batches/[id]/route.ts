@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/http";
-import { getVideo } from "@/lib/repo";
+import { getVideo, listSegments, parseTranscript } from "@/lib/repo";
+import { activeCutTranscript, transcriptTokens } from "@/lib/edit/cutTranscript";
+import { getVideoAnalysis } from "@/lib/edit/analysisStore";
 import { sendingState } from "@/lib/providers/bulkpublish";
 import {
   getBatch,
@@ -29,6 +31,8 @@ export async function GET(
 
   const videos = listBatchVideoIds(id).map((videoId) => {
     const video = getVideo(videoId);
+    const segments = listSegments(videoId);
+    const transcript = video ? parseTranscript(video) : { text: "", words: [] };
     const versions = listEditVersions(videoId).map((version) => ({
       ...version,
       approved: Boolean(version.approved),
@@ -41,7 +45,15 @@ export async function GET(
       title: video?.title || "Video",
       status: video?.status || "missing",
       error: video?.error || null,
+      duration: video?.duration_sec || 0,
+      outputDuration: video?.output_duration_sec || 0,
+      media: `/api/videos/${videoId}/media?kind=output`,
+      sourceMedia: `/api/videos/${videoId}/media?kind=source`,
       demos: listDemoMarkers(videoId),
+      segments,
+      tokens: transcriptTokens(transcript.words, segments),
+      activeCutText: activeCutTranscript(transcript.words, segments),
+      tightness: getVideoAnalysis(videoId).tightness,
       versions,
     };
   });

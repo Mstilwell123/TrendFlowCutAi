@@ -11,13 +11,13 @@ export async function GET() {
       ? { provider: "Deepgram Nova-3", mode: "live" }
       : { provider: "faster-whisper (local fallback)", mode: "fallback" },
     silence: { provider: "Silero VAD", mode: "live", fallback: "FFmpeg silencedetect" },
-    retake: process.env.XAI_API_KEY
+    retake: process.env.GROK_BOT_API_KEY || process.env.XAI_API_KEY
       ? { provider: "Grok Bot", mode: "live" }
       : { provider: "Rule-based retake pass (local fallback)", mode: "fallback" },
-    writer: process.env.XAI_API_KEY
+    writer: process.env.GROK_BOT_API_KEY || process.env.XAI_API_KEY
       ? { provider: "Grok Bot", mode: "live" }
       : { provider: "Template fallback", mode: "fallback" },
-    silentFootage: process.env.XAI_API_KEY
+    silentFootage: process.env.GROK_BOT_API_KEY || process.env.XAI_API_KEY
       ? { provider: "Grok Bot", mode: "live" }
       : { provider: "Demo marker fallback", mode: "fallback" },
     render: available.modal

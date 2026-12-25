@@ -51,7 +51,12 @@ export async function POST(
     if (video) {
       updateVideo(videoId, { approved_version: null, status: "ready_for_review" });
     }
-    const transcript = video ? parseTranscript(video).text : "";
+    const parsed = video ? parseTranscript(video) : { text: "", words: [] };
+    const { listSegments } = await import("@/lib/repo");
+    const { activeCutTranscript } = await import("@/lib/edit/cutTranscript");
+    const transcript = video
+      ? activeCutTranscript(parsed.words, listSegments(video.id)) || parsed.text
+      : "";
     const written = await writePostDrafts(offer, transcript);
     for (const version of listEditVersions(videoId)) {
       replaceDrafts(version.id, written.drafts);
