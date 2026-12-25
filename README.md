@@ -22,9 +22,9 @@ TrendFlow.ai lets a seller talk, approve, and send. The main path is Talk, Appro
 | --- | --- | --- |
 | Transcription | Deepgram Nova-3 (`DEEPGRAM_API_KEY`) | local faster-whisper |
 | Silence | Silero VAD | FFmpeg `silencedetect` |
-| Retakes | Grok Bot (`XAI_API_KEY`) | rule-based transcript pass |
-| Silent demo check | Grok Bot (`XAI_API_KEY`) | seller demo marker |
-| Post drafts | Grok Bot (`XAI_API_KEY`) | labeled template fallback |
+| Retakes | Grok Bot (`GROK_BOT_API_KEY`) | rule-based transcript pass |
+| Silent demo check | Grok Bot (`GROK_BOT_API_KEY`) | seller demo marker |
+| Post drafts | Grok Bot (`GROK_BOT_API_KEY`) | labeled template fallback |
 | Send | BulkPublish, only when `BULKPUBLISH_ENABLED=true` | labeled dry-run; nothing is posted |
 | Render | Local FFmpeg in this preview | Modal is the planned production renderer behind the same interface |
 

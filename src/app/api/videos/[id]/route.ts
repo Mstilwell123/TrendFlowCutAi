@@ -10,6 +10,9 @@ import {
   parseTranscript,
 } from "@/lib/repo";
 import { safeId } from "@/lib/storage";
+import { activeCutTranscript, transcriptTokens } from "@/lib/edit/cutTranscript";
+import { getVideoAnalysis } from "@/lib/edit/analysisStore";
+import { listDemoMarkers } from "@/lib/seller/store";
 
 export const runtime = "nodejs";
 
@@ -26,10 +29,16 @@ export async function GET(
   const video = getVideo(id);
   if (!video) return jsonError("Video not found", 404);
   const job = latestJobForVideo(id);
+  const segments = listSegments(id);
+  const transcript = parseTranscript(video);
   return NextResponse.json({
     video,
-    segments: listSegments(id),
-    transcript: parseTranscript(video),
+    segments,
+    transcript,
+    tokens: transcriptTokens(transcript.words, segments),
+    activeCutText: activeCutTranscript(transcript.words, segments),
+    tightness: getVideoAnalysis(id).tightness,
+    demos: listDemoMarkers(id),
     job,
     steps: job ? listJobSteps(job.id) : [],
     review: latestReview(id) ?? null,

@@ -170,6 +170,51 @@ CREATE TABLE IF NOT EXISTS send_attempts (
   created_at TEXT NOT NULL,
   UNIQUE(send_key, platform)
 );
+
+CREATE TABLE IF NOT EXISTS video_analysis (
+  video_id TEXT PRIMARY KEY,
+  silences_json TEXT NOT NULL,
+  retakes_json TEXT NOT NULL,
+  tightness TEXT NOT NULL DEFAULT 'normal'
+);
+
+CREATE TABLE IF NOT EXISTS platform_posts (
+  id TEXT PRIMARY KEY,
+  video_id TEXT,
+  platform TEXT NOT NULL,
+  title TEXT NOT NULL,
+  hook TEXT NOT NULL,
+  posted_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS post_metrics (
+  id TEXT PRIMARY KEY,
+  post_id TEXT NOT NULL,
+  views INTEGER,
+  likes INTEGER,
+  comments INTEGER,
+  shares INTEGER,
+  saves INTEGER,
+  link_clicks INTEGER,
+  captured_at TEXT NOT NULL,
+  source TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dna_findings (
+  id TEXT PRIMARY KEY,
+  post_id TEXT NOT NULL,
+  what_differed TEXT NOT NULL,
+  suggestion TEXT NOT NULL,
+  helped INTEGER,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS lesson_progress (
+  lesson_id TEXT PRIMARY KEY,
+  step INTEGER NOT NULL DEFAULT 0,
+  finished_at TEXT,
+  updated_at TEXT NOT NULL
+);
 `;
 
 const SAMPLE_RESEARCH = [

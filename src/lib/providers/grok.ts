@@ -6,12 +6,14 @@ export type GrokConfig = {
 };
 
 export function grokConfig(): GrokConfig | null {
-  const key = process.env.XAI_API_KEY;
+  const key = process.env.GROK_BOT_API_KEY || process.env.XAI_API_KEY;
   if (!key) return null;
   return {
-    url: "https://api.x.ai/v1/chat/completions",
+    url:
+      process.env.GROK_BOT_API_URL ||
+      "https://api.x.ai/v1/chat/completions",
     key,
-    model: process.env.XAI_MODEL || "grok-4-1-fast-non-reasoning",
+    model: process.env.GROK_BOT_MODEL || process.env.XAI_MODEL || "grok-4-1-fast-non-reasoning",
     provider: "Grok Bot",
   };
 }

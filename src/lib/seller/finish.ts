@@ -23,6 +23,7 @@ import {
   replaceDrafts,
   replaceEditVersions,
 } from "./store";
+import { activeCutTranscript } from "../edit/cutTranscript";
 import { planThreeVersions } from "./versions";
 
 export async function finishSellerVersions(videoId: string): Promise<void> {
@@ -37,10 +38,11 @@ export async function finishSellerVersions(videoId: string): Promise<void> {
   };
   const transcript = parseTranscript(video);
   const segments = listSegments(videoId);
-  const plans = planThreeVersions(transcript.text, offer);
+  const cutText = activeCutTranscript(transcript.words, segments) || transcript.text;
+  const plans = planThreeVersions(cutText, offer);
   const style = (video.caption_style || "clean") as CaptionStyle;
   const cues = buildCaptionCues(transcript.words, segments);
-  const captionText = captionPlainText(cues);
+  const captionText = captionPlainText(cues) || cutText;
   const duration = video.output_duration_sec || 0;
   const work = videoDir(videoId);
   const crop = await planVerticalCrop(
@@ -104,7 +106,7 @@ export async function finishSellerVersions(videoId: string): Promise<void> {
   }
 
   replaceEditVersions(videoId, saved);
-  const written = await writePostDrafts(offer, transcript.text);
+  const written = await writePostDrafts(offer, cutText);
   for (const version of listEditVersions(videoId)) {
     replaceDrafts(version.id, written.drafts);
   }
