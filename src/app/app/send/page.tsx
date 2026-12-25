@@ -36,7 +36,7 @@ function SendInner() {
   const [message, setMessage] = useState<string | null>(null);
   const [platform, setPlatform] = useState<(typeof PLATFORMS)[number][0]>("tiktok");
   const [offer, setOffer] = useState({ product: "", price: "", action: "Comment a word" });
-  const [commentWord, setCommentWord] = useState("BAND");
+  const [commentWord, setCommentWord] = useState("YES");
 
   const load = async () => {
     let id = params.get("batch");

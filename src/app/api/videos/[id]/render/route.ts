@@ -21,9 +21,10 @@ export async function POST(
   if (!video) return jsonError("Video not found", 404);
   const body = (await request.json().catch(() => ({}))) as {
     captionStyle?: string;
+    quality?: string;
   };
   try {
-    await rerenderVideo(id, listSegments(id), body.captionStyle);
+    await rerenderVideo(id, listSegments(id), body.captionStyle, body.quality);
     return NextResponse.json({ ok: true, video: getVideo(id) });
   } catch (error) {
     return jsonError(error instanceof Error ? error.message : "Render failed", 500);

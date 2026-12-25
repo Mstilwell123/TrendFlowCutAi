@@ -18,26 +18,32 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 const SAMPLE_OFFER = {
-  product: "Magnetic wristband",
-  price: "$24",
-  action: "Comment BAND",
+  product: "Travel mug",
+  price: "$18",
+  action: "Tap the shop link",
 };
 
 async function makeSampleClip(dest: string): Promise<void> {
   const work = path.dirname(dest);
   const wav = path.join(work, "sample.wav");
-  const script = [
-    "Hey everyone, um, today I want to show you this magnetic wristband.",
-    "If you have ever dropped a screw off a ladder, you need this.",
-    "It holds your screws while you work.",
-  ].join(" ");
-  await runCommand("espeak-ng", ["-v", "en-us", "-s", "140", "-w", wav, script]);
+  const ssml = path.join(work, "sample.ssml");
+  fs.writeFileSync(
+    ssml,
+    `<speak>
+      Hey everyone, <break time="300ms"/> um, <break time="250ms"/> today I want to show you this travel mug.
+      <break time="1400ms"/>
+      It keeps a drink hot on the way to work.
+      <break time="900ms"/>
+      The lid seals tight, and I use it every morning.
+    </speak>`,
+  );
+  await runCommand("espeak-ng", ["-v", "en-us", "-s", "140", "-m", "-f", ssml, "-w", wav]);
   await runCommand("ffmpeg", [
     "-y",
     "-f",
     "lavfi",
     "-i",
-    "color=c=0xC4A574:s=720x1280:d=12",
+    "testsrc2=size=720x1280:rate=30",
     "-i",
     wav,
     "-c:v",
@@ -68,7 +74,7 @@ export async function POST() {
     const videoId = uuid();
     insertVideo({
       id: videoId,
-      title: "Magnetic wristband 1",
+      title: "Sample pitch 1",
       mode: "seller",
     });
     const dir = videoDir(videoId);

@@ -114,7 +114,15 @@ async function main() {
     await shot(page, `connections-${viewport.name}`);
 
     await page.goto(`${BASE}/app/check?batch=${sample.id}`, { waitUntil: "networkidle" });
+    await page.waitForSelector('[data-testid="live-video"]', { timeout: 20000 });
+    await page.waitForSelector('[data-testid="cut-handle"]', { timeout: 20000 });
+    await page.waitForSelector('[data-testid="mode-after"]', { timeout: 20000 });
     await page.waitForSelector('[data-testid="active-cut-text"]', { timeout: 20000 });
+    const videoReady = await page.locator('[data-testid="live-video"]').evaluate((node) => {
+      const video = node;
+      return Boolean(video.currentSrc) && video.readyState >= 1;
+    });
+    if (!videoReady) throw new Error("Live video player is not ready");
     await page.waitForFunction(() => {
       const video = document.querySelector("video");
       return Boolean(video && video.readyState >= 2);
@@ -136,9 +144,9 @@ async function main() {
 
   // Populate DNA with 3 real logged posts, including a missing metric.
   const posts = [
-    { platform: "tiktok", title: "Wristband one", hook: "Hey everyone", views: 100, likes: 4 },
-    { platform: "tiktok", title: "Wristband two", hook: "Look at this", views: 110, likes: 5 },
-    { platform: "tiktok", title: "Wristband three", hook: "If you keep dropping screws", views: 260, likes: 20, saves: 9 },
+    { platform: "tiktok", title: "Mug one", hook: "Hey everyone", views: 100, likes: 4 },
+    { platform: "tiktok", title: "Mug two", hook: "Look at this", views: 110, likes: 5 },
+    { platform: "tiktok", title: "Mug three", hook: "If you spill coffee on the train", views: 260, likes: 20, saves: 9 },
   ];
   for (const post of posts) {
     const response = await fetch(`${BASE}/api/dna`, {

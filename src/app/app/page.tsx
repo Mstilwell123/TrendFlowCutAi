@@ -9,7 +9,7 @@ type DnaSuggestion = { id: string; text: string };
 const STARTERS = [
   {
     label: "Show a product",
-    text: "If you have ever dropped a screw off a ladder, you need this. This magnetic wristband holds your screws while you work.",
+    text: "This travel mug keeps a drink hot on the way to work. The lid seals tight, and I use it every morning.",
   },
   {
     label: "Show a finished job",
@@ -178,7 +178,7 @@ export default function TalkPage() {
               disabled={busy}
               onClick={trySample}
             >
-              Try it with a sample pitch
+              Try a sample
             </button>
           </div>
           {recording ? (

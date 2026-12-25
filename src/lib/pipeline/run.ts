@@ -5,6 +5,7 @@ import { buildAssDocument, buildCaptionCues, captionPlainText } from "../edit/ca
 import { saveVideoAnalysis, getVideoAnalysis } from "../edit/analysisStore";
 import { planCuts } from "../edit/planCuts";
 import { parseTightness, TIGHTNESS_SILENCE } from "../edit/tightness";
+import { parseQuality, type ExportQuality } from "../edit/cutFilter";
 import type { CaptionStyle } from "../edit/captions";
 import type { EditSegment } from "../edit/types";
 import { extractWav, ffprobeJson } from "../ffmpeg";
@@ -87,7 +88,11 @@ function markStep(
   });
 }
 
-export async function renderCurrentEdit(videoId: string, jobId?: string): Promise<void> {
+export async function renderCurrentEdit(
+  videoId: string,
+  jobId?: string,
+  qualityValue?: string,
+): Promise<void> {
   const video = getVideo(videoId);
   if (!video || !video.source_path) throw new Error("Video source missing");
   const segments = listSegments(videoId);
@@ -122,12 +127,14 @@ export async function renderCurrentEdit(videoId: string, jobId?: string): Promis
     `${videoId}_v${version}.mp4`,
   );
   const renderer = getRenderer();
+  const quality: ExportQuality = parseQuality(qualityValue);
   const rendered = await renderer.render({
     sourcePath: video.source_path,
     outputPath,
     segments,
     cropFilter: crop.crop,
     assPath,
+    quality,
   });
   const probe = await ffprobeJson(outputPath);
   if (jobId) {
@@ -350,6 +357,7 @@ export async function rerenderVideo(
   videoId: string,
   segments: EditSegment[],
   captionStyle?: string,
+  quality?: string,
 ): Promise<void> {
   const video = getVideo(videoId);
   if (!video) throw new Error("Video not found");
@@ -359,7 +367,7 @@ export async function rerenderVideo(
   replaceSegments(videoId, video.version, segments);
   updateVideo(videoId, { status: "processing", approved_version: null });
   clearVideoApprovals(videoId);
-  await renderCurrentEdit(videoId);
+  await renderCurrentEdit(videoId, undefined, quality);
   if (batchForVideo(videoId)) {
     await finishSellerVersions(videoId);
   }
