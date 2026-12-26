@@ -29,13 +29,15 @@ export function ContactSheet({
         </p>
       ) : null}
       {sheet.status === "ready" && sheet.imagePath ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          className="contact-sheet-image"
-          data-testid="contact-sheet-image"
-          src={imageSrc}
-          alt="Timestamped key frames from this cut"
-        />
+        <div className="contact-sheet-frame">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="contact-sheet-image"
+            data-testid="contact-sheet-image"
+            src={imageSrc}
+            alt="Timestamped key frames from this cut"
+          />
+        </div>
       ) : null}
       {sheet.status === "ready" && !sheet.imagePath && sheet.frames.length > 0 ? (
         <p className="muted" data-testid="contact-sheet-fallback">

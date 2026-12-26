@@ -1,18 +1,25 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f6f3ec;
-  --bg-elev: #fffdf8;
-  --bg-soft: #efeae0;
-  --line: #e4dccb;
-  --text: #1c1917;
-  --muted: #6b645c;
+  --background: #f6f3ec;
+  --surface: #fffdf8;
+  --ink: #1c1917;
+  --ink-muted: #5c564e;
   --accent: #116a63;
+  --border: #d9d0be;
+  --bg: var(--background);
+  --bg-elev: var(--surface);
+  --bg-soft: #efeae0;
+  --line: var(--border);
+  --text: var(--ink);
+  --muted: var(--ink-muted);
   --accent-2: #0d554f;
   --danger: #9f2d2d;
   --keep: #1f8a80;
   --cut: #d9c7b0;
   --showing: #116a63;
+  --tap: 44px;
+  --header-h: 56px;
 }
 
 * {
@@ -22,13 +29,16 @@
 html,
 body {
   min-height: 100%;
-  background: var(--bg);
-  color: var(--text);
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--ink);
 }
 
 body {
   margin: 0;
   font-family: var(--font-sans), "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 a {
@@ -45,26 +55,35 @@ select {
 
 .shell {
   min-height: 100vh;
-  background: var(--bg);
-  overflow-x: hidden;
+  min-height: 100dvh;
+  background: var(--background);
+  overflow-x: clip;
 }
 
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px 20px 8px;
+  gap: 10px;
+  min-height: var(--header-h);
+  max-height: 64px;
+  padding: 6px 16px;
   position: sticky;
   top: 0;
   background: rgba(246, 243, 236, 0.94);
   z-index: 20;
+  overflow: hidden;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+  padding-right: 8px;
+  background: #f6f3ec;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
@@ -96,9 +115,23 @@ select {
   border-radius: 999px;
   background: #ece7dc;
   max-width: 100%;
+  overflow-x: auto;
+  position: relative;
+  z-index: 1;
+  scrollbar-width: none;
+}
+
+.nav::-webkit-scrollbar {
+  display: none;
 }
 
 .nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: var(--tap);
+  min-width: var(--tap);
   padding: 8px 12px;
   border-radius: 999px;
   color: var(--muted);
@@ -109,6 +142,10 @@ select {
 .nav a.active {
   background: #1c1917;
   color: #f6f3ec;
+}
+
+.nav-label-short {
+  display: none;
 }
 
 .page {
@@ -138,12 +175,28 @@ h1,
 
 .step-nav {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px 16px;
   list-style: none;
   padding: 8px 0 18px;
   margin: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 16px;
+}
+
+.step-nav li {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.step-nav a,
+.step-nav .current {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  width: fit-content;
+  max-width: 100%;
 }
 
 .step-nav .current {
@@ -218,10 +271,15 @@ h1,
 .chip,
 .tightness button,
 .platform-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  min-width: var(--tap);
   border: 1px solid var(--line);
   background: #fff;
   border-radius: 999px;
-  padding: 8px 12px;
+  padding: 8px 14px;
   cursor: pointer;
 }
 
@@ -243,11 +301,13 @@ input,
 textarea,
 select {
   width: 100%;
+  min-height: var(--tap);
   border-radius: 14px;
   border: 1px solid var(--line);
   background: #fff;
   color: var(--text);
   padding: 12px;
+  font-size: 16px;
 }
 
 textarea {
@@ -297,20 +357,34 @@ textarea {
 
 .live-timeline {
   overflow: hidden;
+  min-height: var(--tap);
+  height: var(--tap);
 }
 
 .cut-handle {
   position: absolute;
   top: -4px;
-  width: 12px;
+  width: 44px;
   height: 60px;
-  margin-left: -6px;
+  margin-left: -22px;
   border: 0;
   border-radius: 6px;
-  background: #1c1917;
+  background: transparent;
   cursor: ew-resize;
   z-index: 3;
   padding: 0;
+}
+
+.cut-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 12px;
+  margin-left: -6px;
+  border-radius: 6px;
+  background: #1c1917;
 }
 
 .playhead {
@@ -358,7 +432,9 @@ textarea {
 .token-row button {
   border: 0;
   background: transparent;
-  padding: 0;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 8px 6px;
   cursor: pointer;
   color: var(--text);
 }
@@ -607,6 +683,12 @@ td {
 .upgrade-grid {
   display: grid;
   gap: 16px;
+  align-items: start;
+}
+
+.upgrade-grid .card {
+  height: auto;
+  align-self: start;
 }
 
 .mic-check {
@@ -665,11 +747,21 @@ td {
   font-size: 14px;
 }
 
+.contact-sheet-frame {
+  position: relative;
+  padding: 10px 18px;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 8px 12px, #f6f3ec 3px, transparent 3.5px) 0 0 / 18px 22px,
+    radial-gradient(circle at 8px 12px, #f6f3ec 3px, transparent 3.5px) 100% 0 / 18px 22px,
+    #1c1917;
+}
+
 .contact-sheet-image {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 16px;
+  border-radius: 10px;
   background: #efeae0;
 }
 
@@ -683,16 +775,23 @@ td {
 }
 
 .contact-sheet-times li {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 4px 8px;
-  font-size: 12px;
+  padding: 4px 10px;
+  font-size: 13px;
   color: var(--muted);
 }
 
 .preview-phone .hf-stage {
   position: absolute;
   inset: 0;
+}
+
+.preview-modes {
+  justify-content: center;
 }
 
 @media (min-width: 900px) {
@@ -714,17 +813,50 @@ td {
 
   .upgrade-grid {
     grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .upgrade-grid .motion-title-card {
+    grid-column: 1 / -1;
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 899px) {
   .topbar {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 10px;
+    max-height: 64px;
+    overflow: hidden;
+  }
+
+  .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .brand small {
+    display: none;
+  }
+
+  .brand-mark {
+    width: 32px;
+    height: 32px;
   }
 
   .nav {
-    justify-content: space-between;
+    justify-content: flex-start;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .nav {
+    gap: 2px;
+    padding: 3px;
   }
 
   .nav a {
@@ -732,6 +864,22 @@ td {
     font-size: 13px;
   }
 
+  .nav-label-full {
+    display: none;
+  }
+
+  .nav-label-short {
+    display: inline;
+  }
+
+  .page h1 {
+    font-size: clamp(28px, 8vw, 40px);
+  }
+
+  .preview-phone {
+    width: min(280px, 100%);
+    margin-inline: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

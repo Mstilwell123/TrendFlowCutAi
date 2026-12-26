@@ -52,7 +52,7 @@ export function MotionTitlePicker({
   onMotionTitle: (preset: MotionTitleId) => void;
 }) {
   return (
-    <div className="card" data-testid="motion-title-picker">
+    <div className="card motion-title-card" data-testid="motion-title-picker">
       <strong>Captions and motion titles</strong>
       <p className="muted">Caption styles stay Clean, Bold, or Boxed. Motion titles preview on the clip.</p>
       <div className="chip-row" style={{ marginTop: 10 }}>

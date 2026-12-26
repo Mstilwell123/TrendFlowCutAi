@@ -98,7 +98,7 @@ export function motionTitleCss(): string {
   return `
 .hf-stage{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:"Source Sans 3",Segoe UI,sans-serif}
 .hf-banner,.hf-lower,.hf-pop{position:absolute;left:8%;right:8%;animation:hf-in .55s ease both}
-.hf-banner{top:8%;background:#116a63;color:#f6f3ec;border-radius:18px;padding:16px 18px;font-size:28px;font-weight:800;line-height:1.15;box-shadow:0 12px 30px rgba(17,106,99,.28)}
+.hf-banner{top:8%;background:#116a63;color:#f6f3ec;border-radius:18px;padding:12px 14px;font-size:20px;font-weight:800;line-height:1.2}
 .hf-lower{bottom:14%;background:rgba(255,253,248,.94);color:#1c1917;border-radius:16px;padding:12px 16px;border:1px solid #e4dccb}
 .hf-lower strong{display:block;font-size:22px}
 .hf-lower em{display:block;font-style:normal;color:#116a63;font-weight:700;margin-top:4px}

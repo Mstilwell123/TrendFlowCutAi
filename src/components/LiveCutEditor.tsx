@@ -163,7 +163,7 @@ export function LiveCutEditor({
           />
           {overlay}
         </div>
-        <div className="chip-row" style={{ marginTop: 12 }}>
+        <div className="chip-row preview-modes" style={{ marginTop: 12 }}>
           <button
             className={`chip ${mode === "before" ? "active" : ""}`}
             type="button"

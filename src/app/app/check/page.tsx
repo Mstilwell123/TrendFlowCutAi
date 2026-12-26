@@ -230,7 +230,7 @@ function CheckInner() {
           overlay={
             <MotionTitlePreview
               preset={video.motionTitle}
-              hook={video.activeCutText || video.title}
+              hook={(video.activeCutText || video.title).split(/[.!?]/)[0] || video.title}
               product={data.batch.product}
               price={data.batch.price}
               action={data.batch.action}
