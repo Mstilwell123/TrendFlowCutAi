@@ -2,43 +2,54 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BackIcon, BarsIcon, CameraIcon, PersonIcon } from "@/components/Icons";
 
-const LINKS = [
-  { href: "/app", label: "Create", short: "Create", match: (path: string) => path === "/app" || path.startsWith("/app/check") || path.startsWith("/app/send") || path.startsWith("/app/approve") || path.startsWith("/app/editor") },
-  { href: "/app/learn", label: "Learn", short: "Learn", match: (path: string) => path.startsWith("/app/learn") },
-  { href: "/app/dna", label: "DNA", short: "DNA", match: (path: string) => path.startsWith("/app/dna") },
-  { href: "/app/connections", label: "Connections", short: "Connect", match: (path: string) => path.startsWith("/app/connections") },
+const TABS = [
+  { href: "/app", label: "Make a video", Icon: CameraIcon },
+  { href: "/app/dna", label: "How it’s going", Icon: BarsIcon },
+  { href: "/app/connections", label: "Settings", Icon: PersonIcon },
 ];
+
+/** Screens that draw their own backdrop and panel. Everything else gets a plain page. */
+const DESIGNED = ["/app", "/app/check", "/app/send", "/app/dna", "/app/connections"];
+
+export function TabBar() {
+  const pathname = usePathname();
+  const current = pathname.startsWith("/app/dna")
+    ? "/app/dna"
+    : pathname.startsWith("/app/connections") || pathname.startsWith("/app/learn")
+      ? "/app/connections"
+      : "/app";
+  return (
+    <nav className="tab-bar" aria-label="Main">
+      {TABS.map(({ href, label, Icon }) => (
+        <Link key={href} href={href} aria-current={current === href ? "page" : undefined}>
+          <Icon />
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const midTask = pathname === "/app/check" || pathname === "/app/send";
   return (
-    <div className="shell">
-      <header className="topbar">
-        <Link href="/app" className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            ▮▮
-          </span>
-          <span>
-            TrendFlow
-            <small>Version 4.1</small>
-          </span>
-        </Link>
-        <nav className="nav" aria-label="Main">
-          {LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={link.match(pathname) ? "active" : ""}
-              aria-label={link.label}
-            >
-              <span className="nav-full">{link.label}</span>
-              <span className="nav-short">{link.short}</span>
+    <div className="app">
+      <main className="app-main">
+        {DESIGNED.includes(pathname) ? (
+          children
+        ) : (
+          <>
+            <Link href="/app/connections" className="back-line">
+              <BackIcon /> Settings
             </Link>
-          ))}
-        </nav>
-      </header>
-      <main className="page">{children}</main>
+            <div className="page">{children}</div>
+          </>
+        )}
+      </main>
+      {midTask ? null : <TabBar />}
     </div>
   );
 }

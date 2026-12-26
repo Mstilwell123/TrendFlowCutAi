@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/http";
 import { rerenderVideo } from "@/lib/pipeline/run";
+import { parseMotionTitle } from "@/lib/motion/titles";
+import { privacyExportBlock } from "@/lib/privacy/gate";
 import { getVideo, listSegments } from "@/lib/repo";
 import { safeId } from "@/lib/storage";
 
@@ -22,9 +24,18 @@ export async function POST(
   const body = (await request.json().catch(() => ({}))) as {
     captionStyle?: string;
     quality?: string;
+    motionTitle?: string;
   };
   try {
-    await rerenderVideo(id, listSegments(id), body.captionStyle, body.quality);
+    const blocked = await privacyExportBlock(id);
+    if (blocked) return jsonError(blocked, 409);
+    await rerenderVideo(
+      id,
+      listSegments(id),
+      body.captionStyle,
+      body.quality,
+      body.motionTitle ? parseMotionTitle(body.motionTitle) : undefined,
+    );
     return NextResponse.json({ ok: true, video: getVideo(id) });
   } catch (error) {
     return jsonError(error instanceof Error ? error.message : "Render failed", 500);

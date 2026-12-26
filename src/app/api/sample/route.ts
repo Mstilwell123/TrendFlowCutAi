@@ -8,7 +8,6 @@ import { insertSourceFile, insertVideo } from "@/lib/repo";
 import {
   addBatchItem,
   insertBatch,
-  saveOffer,
   updateBatch,
 } from "@/lib/seller/store";
 import { ensureDataDirs, videoDir } from "@/lib/storage";
@@ -69,7 +68,6 @@ async function processBatch(videoId: string, batchId: string) {
 export async function POST() {
   try {
     ensureDataDirs();
-    saveOffer(SAMPLE_OFFER);
     const batchId = insertBatch(SAMPLE_OFFER);
     const videoId = uuid();
     insertVideo({

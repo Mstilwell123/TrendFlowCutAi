@@ -240,11 +240,28 @@ export function clearVideoApprovals(videoId: string): void {
     .run(videoId);
 }
 
+/** The finished files no longer match the cut. They must be made again before anyone can approve one. */
+export function dropFinishedVersions(videoId: string): void {
+  replaceEditVersions(videoId, []);
+}
+
+/** Take back a yes. The send key stays, so saying yes again to the same post cannot send it twice. */
+export function withdrawApproval(videoId: string): void {
+  getDb()
+    .prepare(
+      "UPDATE edit_versions SET approved = 0, approval_hash = NULL WHERE video_id = ?",
+    )
+    .run(videoId);
+}
+
+/** Only one version of a video can be approved, because Send sends every approved version. */
 export function approveVersion(
   id: string,
   approvalHash: string,
   sendKey: string,
 ): void {
+  const version = getEditVersion(id);
+  if (version) withdrawApproval(version.video_id);
   getDb()
     .prepare(
       "UPDATE edit_versions SET approved = 1, approval_hash = ?, send_key = ? WHERE id = ?",

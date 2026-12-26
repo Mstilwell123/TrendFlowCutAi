@@ -2,8 +2,14 @@ import { NextResponse } from "next/server";
 import { v4 as uuid } from "uuid";
 import { jsonError } from "@/lib/http";
 import { getVideo, updateVideo, upsertKit } from "@/lib/repo";
+import { privacyExportBlock } from "@/lib/privacy/gate";
 import { currentApprovalHash } from "@/lib/seller/currentHash";
-import { approveVersion, getEditVersion, listDrafts } from "@/lib/seller/store";
+import {
+  approveVersion,
+  getEditVersion,
+  listDrafts,
+  withdrawApproval,
+} from "@/lib/seller/store";
 import { safeId } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -22,6 +28,8 @@ export async function POST(
   if (!version || !version.output_path) {
     return jsonError("This version is not ready to approve", 404);
   }
+  const blocked = await privacyExportBlock(version.video_id);
+  if (blocked) return jsonError(blocked, 409);
   const hash = currentApprovalHash(id);
   if (!hash) return jsonError("Could not lock this video and its captions");
 
@@ -51,4 +59,21 @@ export async function POST(
     sendKey,
     approvalHash: hash,
   });
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  const { id } = await context.params;
+  try {
+    safeId(id);
+  } catch {
+    return jsonError("Invalid version id");
+  }
+  const version = getEditVersion(id);
+  if (!version) return jsonError("Version not found", 404);
+  withdrawApproval(version.video_id);
+  updateVideo(version.video_id, { approved_version: null, status: "ready_for_review" });
+  return NextResponse.json({ approved: false });
 }

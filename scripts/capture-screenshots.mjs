@@ -107,6 +107,7 @@ async function main() {
 
     await page.goto(`${BASE}/app/connections`, { waitUntil: "networkidle" });
     await assertNoOverflow(page);
+    await page.getByRole("button", { name: "Extra helpers" }).click();
     const body = await page.locator("body").innerText();
     for (const name of ["Grok Bot", "Kalodata", "BulkPublish", "HeyGen", "OpusClip", "EveryGen"]) {
       if (!body.includes(name)) throw new Error(`Connections missing ${name}`);
@@ -114,6 +115,9 @@ async function main() {
     await shot(page, `connections-${viewport.name}`);
 
     await page.goto(`${BASE}/app/check?batch=${sample.id}`, { waitUntil: "networkidle" });
+    await shot(page, `check-simple-${viewport.name}`);
+    await page.getByRole("button", { name: "Change something" }).click();
+    await page.getByRole("button", { name: "Open the detailed tools" }).click();
     await page.waitForSelector('[data-testid="live-video"]', { timeout: 20000 });
     await page.waitForSelector('[data-testid="cut-handle"]', { timeout: 20000 });
     await page.waitForSelector('[data-testid="mode-after"]', { timeout: 20000 });
@@ -124,7 +128,7 @@ async function main() {
     });
     if (!videoReady) throw new Error("Live video player is not ready");
     await page.waitForFunction(() => {
-      const video = document.querySelector("video");
+      const video = document.querySelector('[data-testid="live-video"]');
       return Boolean(video && video.readyState >= 2);
     }, { timeout: 20000 }).catch(() => undefined);
     await assertNoOverflow(page);
@@ -166,9 +170,12 @@ async function main() {
     const page = await browser.newPage({ viewport });
     await page.goto(`${BASE}/app/dna`, { waitUntil: "networkidle" });
     await assertNoOverflow(page);
+    if ((await page.locator('[data-testid="recap"]').count()) === 0) {
+      throw new Error("Results page missing recap");
+    }
+    await page.getByRole("button", { name: "See all my videos" }).click();
     const text = await page.locator("body").innerText();
-    if (!text.includes("n/a")) throw new Error("DNA page missing n/a");
-    if (!/recap/i.test(text)) throw new Error("DNA page missing recap");
+    if (!text.includes("Didn’t say")) throw new Error("Results page hides a missing number");
     await shot(page, `dna-ready-${viewport.name}`);
 
     await page.goto(`${BASE}/app`, { waitUntil: "networkidle" });

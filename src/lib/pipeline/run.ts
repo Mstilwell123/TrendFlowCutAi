@@ -14,7 +14,7 @@ import { checkSilentFootage } from "../providers/silentFootage";
 import { finishSellerVersions } from "../seller/finish";
 import {
   batchForVideo,
-  clearVideoApprovals,
+  dropFinishedVersions,
   listDemoMarkers,
   replaceDemoMarkers,
 } from "../seller/store";
@@ -38,6 +38,7 @@ import {
 } from "../repo";
 import { videoDir } from "../storage";
 import { concatSources } from "./concat";
+import { applyVideoMotionTitle, refreshCutArtifacts } from "./artifacts";
 import { config } from "../config";
 
 export const PIPELINE_STEPS = [
@@ -136,6 +137,7 @@ export async function renderCurrentEdit(
     assPath,
     quality,
   });
+  await applyVideoMotionTitle(videoId, outputPath);
   const probe = await ffprobeJson(outputPath);
   if (jobId) {
     markStep(
@@ -150,11 +152,12 @@ export async function renderCurrentEdit(
     output_path: outputPath,
     output_duration_sec: probe.duration,
     version,
-    status: "ready_for_review",
+    // A seller video is only ready once its three versions exist too.
+    status: batchForVideo(videoId) ? "processing" : "ready_for_review",
     approved_version: null,
     error: null,
   });
-  clearVideoApprovals(videoId);
+  dropFinishedVersions(videoId);
   replaceSegments(videoId, version, segments);
 
   const captionText = captionPlainText(cues);
@@ -298,6 +301,8 @@ export async function runPipeline(videoId: string): Promise<string> {
     if (batchForVideo(videoId)) {
       await finishSellerVersions(videoId);
     }
+    await refreshCutArtifacts(videoId);
+    updateVideo(videoId, { status: "ready_for_review" });
 
     const finished = getVideo(videoId);
     if (!hasUsageForVideo(videoId) && finished?.duration_sec) {
@@ -358,18 +363,31 @@ export async function rerenderVideo(
   segments: EditSegment[],
   captionStyle?: string,
   quality?: string,
+  motionTitle?: string,
 ): Promise<void> {
   const video = getVideo(videoId);
   if (!video) throw new Error("Video not found");
   if (captionStyle) {
     updateVideo(videoId, { caption_style: captionStyle });
   }
+  if (motionTitle) {
+    updateVideo(videoId, { motion_title: motionTitle });
+  }
   replaceSegments(videoId, video.version, segments);
   updateVideo(videoId, { status: "processing", approved_version: null });
-  clearVideoApprovals(videoId);
-  await renderCurrentEdit(videoId, undefined, quality);
-  if (batchForVideo(videoId)) {
-    await finishSellerVersions(videoId);
+  dropFinishedVersions(videoId);
+  try {
+    await renderCurrentEdit(videoId, undefined, quality);
+    if (batchForVideo(videoId)) {
+      await finishSellerVersions(videoId);
+    }
+    await refreshCutArtifacts(videoId);
+    updateVideo(videoId, { status: "ready_for_review" });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    dropFinishedVersions(videoId);
+    updateVideo(videoId, { status: "failed", error: message });
+    throw error;
   }
 }
 

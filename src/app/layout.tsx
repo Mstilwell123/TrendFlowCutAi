@@ -1,14 +1,16 @@
-import type { Metadata } from "next";
-import { Fraunces, Source_Sans_3 } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Figtree, Geist } from "next/font/google";
+import { cookies } from "next/headers";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
-const sans = Source_Sans_3({
-  variable: "--font-sans",
+const golden = Figtree({
+  variable: "--font-golden",
   subsets: ["latin"],
 });
 
-const serif = Fraunces({
-  variable: "--font-serif",
+const cool = Geist({
+  variable: "--font-cool",
   subsets: ["latin"],
 });
 
@@ -17,16 +19,21 @@ export const metadata: Metadata = {
   description: "Talk to your phone. Send a sales video everywhere.",
 };
 
-export default function RootLayout({
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="en">
-      <body className={`${sans.variable} ${serif.variable} antialiased`}>
-        {children}
-      </body>
+    <html lang="en" data-theme={theme} className={`${golden.variable} ${cool.variable}`}>
+      <body className="antialiased">{children}</body>
     </html>
   );
 }

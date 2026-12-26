@@ -1,13 +1,24 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { StepNav } from "@/components/StepNav";
-import { Teleprompter } from "@/components/Teleprompter";
+import { FilmView } from "@/components/FilmView";
+import { SellerScene } from "@/components/SellerScene";
 import { UploadQueue, type QueueItem } from "@/components/UploadQueue";
+import { Wave } from "@/components/Wave";
+import { api, errorText } from "@/lib/client/batch";
 import { startResumableUpload, type ResumableUploadHandle } from "@/lib/uploads/client";
 
 type Offer = { product: string; price: string; action: string };
-type DnaSuggestion = { id: string; text: string };
+
+const MAX_CLIPS = 10;
+const SCRIPT_KEY = "trendflow.script";
+
+const QUESTIONS = [
+  { key: "product", text: "What are you selling?", example: "Lemon hand balm" },
+  { key: "price", text: "How much is it?", example: "$18" },
+  { key: "action", text: "What should people do to get it?", example: "Comment BALM" },
+] as const;
 
 const STARTERS = [
   {
@@ -24,45 +35,37 @@ const STARTERS = [
   },
 ];
 
-function newLocalId() {
-  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
+const complete = (offer: Offer) => QUESTIONS.every(({ key }) => offer[key].trim());
 
 export default function TalkPage() {
-  const [offer, setOffer] = useState<Offer>({
-    product: "",
-    price: "",
-    action: "",
-  });
+  const router = useRouter();
+  const [offer, setOffer] = useState<Offer>({ product: "", price: "", action: "" });
+  const [step, setStep] = useState(0);
+  const [startAfter, setStartAfter] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [script, setScript] = useState("");
-  const [recording, setRecording] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [filming, setFilming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [suggestions, setSuggestions] = useState<DnaSuggestion[]>([]);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const streamRef = useRef<MediaStream | null>(null);
-  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [tips, setTips] = useState<{ id: string; text: string }[]>([]);
   const filesRef = useRef<Map<string, File>>(new Map());
   const handlesRef = useRef<Map<string, ResumableUploadHandle>>(new Map());
 
   useEffect(() => {
-    fetch("/api/offer")
-      .then((response) => response.json())
-      .then((payload) => {
-        if (payload.offer) setOffer(payload.offer);
-      })
+    setScript(localStorage.getItem(SCRIPT_KEY) || "");
+    api<{ offer: Offer | null }>("/api/offer")
+      .then((payload) => payload.offer && setOffer(payload.offer))
       .catch(() => undefined);
-    fetch("/api/dna")
-      .then((response) => response.json())
-      .then((payload) => setSuggestions(payload.suggestions || []))
+    api<{ suggestions?: { id: string; text: string }[] }>("/api/dna")
+      .then((payload) => setTips(payload.suggestions || []))
       .catch(() => undefined);
-    return () => {
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-    };
   }, []);
+
+  function changeScript(text: string) {
+    setScript(text);
+    localStorage.setItem(SCRIPT_KEY, text);
+  }
 
   function patchItem(localId: string, patch: Partial<QueueItem>) {
     setQueue((current) =>
@@ -73,329 +76,260 @@ export default function TalkPage() {
   function startUpload(localId: string) {
     const file = filesRef.current.get(localId);
     if (!file) return;
-    handlesRef.current.get(localId)?.cancel().catch(() => undefined);
-    patchItem(localId, { status: "uploading", error: undefined });
-    const handle = startResumableUpload(file, (progress) => {
-      patchItem(localId, { percent: progress.percent, status: "uploading" });
-    });
+    patchItem(localId, { status: "uploading", percent: 0, error: undefined });
+    const handle = startResumableUpload(file, ({ percent }) => patchItem(localId, { percent }));
     handlesRef.current.set(localId, handle);
     handle.done
-      .then((result) => {
-        patchItem(localId, {
-          status: "done",
-          percent: 100,
-          uploadId: result.id,
-          error: undefined,
-        });
-      })
-      .catch((uploadError: unknown) => {
-        const message =
-          uploadError instanceof Error ? uploadError.message : "Upload failed";
-        if (message === "Upload cancelled") {
-          patchItem(localId, { status: "cancelled", error: undefined });
-          return;
-        }
-        patchItem(localId, { status: "error", error: message });
+      .then(({ id }) => patchItem(localId, { status: "done", percent: 100, uploadId: id }))
+      .catch((failure: unknown) => {
+        if (errorText(failure) === "Upload cancelled") return;
+        patchItem(localId, { status: "error", error: undefined });
       });
   }
 
-  function enqueueFiles(nextFiles: File[]) {
-    const room = Math.max(0, 10 - queue.length);
-    const accepted = nextFiles.slice(0, room);
-    if (nextFiles.length > room) {
-      setError("A batch can hold up to 10 videos.");
-    }
-    const items = accepted.map((file) => {
-      const localId = newLocalId();
+  function addClips(files: File[]) {
+    const room = MAX_CLIPS - queue.length;
+    setError(files.length > room ? `You can do ${MAX_CLIPS} videos at a time.` : null);
+    const items = files.slice(0, Math.max(0, room)).map((file) => {
+      const localId = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
       filesRef.current.set(localId, file);
-      return {
-        localId,
-        name: file.name || "talk.webm",
-        size: file.size,
-        percent: 0,
-        status: "queued" as const,
-      };
+      return { localId, name: file.name, size: file.size, percent: 0, status: "queued" as const };
     });
-    if (items.length === 0) return;
     setQueue((current) => [...current, ...items]);
     items.forEach((item) => startUpload(item.localId));
   }
 
-  async function startRecording() {
+  function removeClip(localId: string) {
+    void handlesRef.current.get(localId)?.cancel();
+    handlesRef.current.delete(localId);
+    filesRef.current.delete(localId);
+    setQueue((current) => current.filter((item) => item.localId !== localId));
+  }
+
+  async function run(work: () => Promise<{ id: string }>) {
+    setBusy(true);
     setError(null);
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError("This browser cannot open the camera. Choose videos instead.");
-      return;
-    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
-        audio: true,
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-      const mime = MediaRecorder.isTypeSupported("video/webm") ? "video/webm" : "";
-      const recorder = mime
-        ? new MediaRecorder(stream, { mimeType: mime })
-        : new MediaRecorder(stream);
-      chunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data);
-      };
-      recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, {
-          type: recorder.mimeType || "video/webm",
-        });
-        const file = new File([blob], `talk-${Date.now()}.webm`, { type: blob.type });
-        enqueueFiles([file]);
-        stream.getTracks().forEach((track) => track.stop());
-        if (videoRef.current) videoRef.current.srcObject = null;
-      };
-      recorder.onerror = () => {
-        setError("Recording stopped unexpectedly. You can still choose videos.");
-        setRecording(false);
-      };
-      recorderRef.current = recorder;
-      recorder.start();
-      setRecording(true);
-    } catch (captureError) {
-      const denied =
-        captureError instanceof DOMException &&
-        (captureError.name === "NotAllowedError" ||
-          captureError.name === "PermissionDeniedError");
-      setError(
-        denied
-          ? "Camera or microphone permission was blocked. Allow access, or choose videos."
-          : "The camera did not start. You can still choose videos.",
-      );
+      const { id } = await work();
+      router.push(`/app/check?batch=${id}`);
+    } catch (failure) {
+      setBusy(false);
+      setError(errorText(failure));
     }
   }
 
-  function stopRecording() {
-    recorderRef.current?.stop();
-    setRecording(false);
-  }
-
-  async function persistOffer(next = offer) {
-    const product = next.product.trim();
-    const price = next.price.trim();
-    const action = next.action.trim();
-    if (!product || !price || !action) return;
-    await fetch("/api/offer", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ product, price, action }),
-    }).catch(() => undefined);
-  }
-
-  async function submit() {
-    const product = offer.product.trim() || "My product";
-    const price = offer.price.trim() || "See the listing";
-    const action = offer.action.trim() || "Tap the shop link";
-    const ready = queue.filter((item) => item.status === "done" && item.uploadId);
-    if (ready.length === 0) {
-      setError("Film a video or choose up to 10 videos, then wait for the upload to finish.");
+  function tidy(facts: Offer) {
+    if (!complete(facts)) {
+      setStartAfter(true);
+      setStep(1);
       return;
     }
-    if (queue.some((item) => item.status === "uploading" || item.status === "queued" || item.status === "paused")) {
-      setError("Wait for uploads to finish, or resume a paused clip.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    await persistOffer({ product, price, action });
-    const response = await fetch("/api/batches", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        uploadIds: ready.map((item) => item.uploadId),
-        product,
-        price,
-        action,
+    void run(() =>
+      api("/api/batches", "POST", {
+        uploadIds: queue.map((item) => item.uploadId),
+        ...facts,
       }),
-    });
-    const payload = await response.json();
-    if (!response.ok) {
-      setBusy(false);
-      setError(payload.error || "Could not start.");
-      return;
-    }
-    window.location.href = `/app/check?batch=${payload.id}`;
+    );
   }
 
-  async function trySample() {
-    setBusy(true);
-    setError(null);
-    const response = await fetch("/api/sample", { method: "POST" });
-    const payload = await response.json();
-    if (!response.ok) {
-      setBusy(false);
-      setError(payload.error || "Could not start the sample pitch.");
+  async function nextQuestion(event: React.FormEvent) {
+    event.preventDefault();
+    if (step < QUESTIONS.length) {
+      setStep(step + 1);
       return;
     }
-    window.location.href = `/app/check?batch=${payload.id}`;
+    setStep(0);
+    setError(null);
+    if (startAfter) {
+      setStartAfter(false);
+      tidy(offer);
+      return;
+    }
+    await api("/api/offer", "POST", offer).catch((failure) => setError(errorText(failure)));
   }
+
+  const saving = queue.some((item) => item.status !== "done");
+  const question = QUESTIONS[step - 1];
+  const fileButton = (label: string) => (
+    <label className="soft-button file-button">
+      {label}
+      <input
+        type="file"
+        accept="video/*"
+        multiple
+        onChange={(event) => {
+          addClips(Array.from(event.target.files || []));
+          event.target.value = "";
+        }}
+      />
+    </label>
+  );
 
   return (
-    <div className="talk-page">
-      <StepNav current={1} />
-      <div className="talk-layout">
-        <section>
-          <h1>Talk to your phone. Send a sales video everywhere.</h1>
-          <p className="lede">
-            Show what you sell and just talk. Stumbles, dead air and restarts
-            are cut for you. You check it, then send it.
-          </p>
-          <div className="talk-actions">
-            {!recording ? (
-              <button className="btn" type="button" onClick={startRecording}>
-                Film now
-              </button>
-            ) : (
-              <button className="btn" type="button" onClick={stopRecording}>
-                Stop recording
-              </button>
-            )}
-            <button
-              className="btn secondary"
-              type="button"
-              onClick={() => fileRef.current?.click()}
-            >
-              Choose videos (up to 10)
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="video/*"
-              multiple
-              hidden
-              onChange={(event) => {
-                enqueueFiles(Array.from(event.target.files || []));
-                event.target.value = "";
-              }}
-            />
-            <button
-              className="btn secondary"
-              type="button"
-              disabled={busy}
-              onClick={trySample}
-            >
-              Try a sample
-            </button>
-          </div>
-          {recording ? (
-            <video ref={videoRef} className="seller-camera" muted playsInline />
-          ) : (
-            <video ref={videoRef} className="seller-camera" muted playsInline hidden />
-          )}
-          <UploadQueue
-            items={queue}
-            onPause={(localId) => {
-              handlesRef.current.get(localId)?.pause();
-              patchItem(localId, { status: "paused" });
-            }}
-            onResume={(localId) => {
-              handlesRef.current.get(localId)?.resume();
-              patchItem(localId, { status: "uploading" });
-            }}
-            onRetry={(localId) => startUpload(localId)}
-            onCancel={(localId) => {
-              handlesRef.current.get(localId)?.cancel().catch(() => undefined);
-              patchItem(localId, { status: "cancelled" });
-            }}
-          />
-          {suggestions.length > 0 ? (
-            <div className="talk-suggestions">
-              <strong>From your last videos</strong>
-              <p className="muted">Optional. Use one, or ignore it.</p>
-              {suggestions.map((suggestion) => (
-                <button
-                  key={suggestion.id}
-                  className="chip"
-                  type="button"
-                  onClick={() => setScript(suggestion.text)}
-                >
-                  {suggestion.text}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </section>
-
-        <section className="script-card">
-          <strong>Not sure what to say?</strong>
-          <p className="muted">Pick a starting point, then read it on the teleprompter.</p>
-          <div className="chip-row">
-            {STARTERS.map((starter) => (
-              <button
-                key={starter.label}
-                className="chip"
-                type="button"
-                onClick={() => setScript(starter.text)}
-              >
-                {starter.label}
-              </button>
-            ))}
-          </div>
-          <label className="field" style={{ marginTop: 14 }}>
-            Your script
-            <textarea
-              value={script}
-              onChange={(event) => setScript(event.target.value)}
-              placeholder="Leave this empty to just talk."
-            />
-          </label>
-          {recording ? null : <Teleprompter script={script} filming={false} />}
-          <div className="stack" style={{ marginTop: 12 }}>
-            <label className="field">
-              What you sell
-              <input
-                value={offer.product}
-                onChange={(event) =>
-                  setOffer((current) => ({ ...current, product: event.target.value }))
-                }
-                onBlur={() => persistOffer()}
-              />
-            </label>
-            <label className="field">
-              Price
-              <input
-                value={offer.price}
-                onChange={(event) =>
-                  setOffer((current) => ({ ...current, price: event.target.value }))
-                }
-                onBlur={() => persistOffer()}
-              />
-            </label>
-            <label className="field">
-              What should people do?
-              <input
-                value={offer.action}
-                onChange={(event) =>
-                  setOffer((current) => ({ ...current, action: event.target.value }))
-                }
-                onBlur={() => persistOffer()}
-              />
-            </label>
-          </div>
-        </section>
-      </div>
-
-      {recording ? (
-        <div className="film-prompter">
-          <Teleprompter script={script} filming />
+    <div className="screen">
+      <div className="talk-hero">
+        <SellerScene />
+        <span className="name">TrendFlow</span>
+        <div className="band">
+          <Wave />
         </div>
-      ) : null}
-
-      {error ? <p className="seller-error">{error}</p> : null}
-      <div className="page-actions">
-        <button className="btn" type="button" disabled={busy} onClick={() => submit()}>
-          {busy ? "Working…" : "Check the cut"}
-        </button>
       </div>
+
+      <div className="sheet">
+        {error ? (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        {question ? (
+          <form className="choices" style={{ gap: 14 }} onSubmit={nextQuestion}>
+            <p className="quiet">
+              Question {step} of {QUESTIONS.length}
+            </p>
+            <label className="question">
+              {question.text}
+              <input
+                key={question.key}
+                autoFocus
+                required
+                maxLength={120}
+                value={offer[question.key]}
+                placeholder={question.example}
+                onChange={(event) => setOffer({ ...offer, [question.key]: event.target.value })}
+              />
+            </label>
+            <button className="main-button" type="submit" disabled={!offer[question.key].trim()}>
+              {step === QUESTIONS.length ? "All done" : "Next"}
+            </button>
+            <p className="quiet">We remember this for next time.</p>
+          </form>
+        ) : queue.length > 0 ? (
+          <>
+            <h1 className="big-title">
+              {saving ? "Saving your video…" : queue.length === 1 ? "Got it!" : `Got all ${queue.length}!`}
+            </h1>
+            <UploadQueue
+              items={queue}
+              onPause={(id) => {
+                handlesRef.current.get(id)?.pause();
+                patchItem(id, { status: "paused" });
+              }}
+              onResume={(id) => {
+                handlesRef.current.get(id)?.resume();
+                patchItem(id, { status: "uploading" });
+              }}
+              onRetry={startUpload}
+              onCancel={removeClip}
+            />
+            <button
+              className="main-button"
+              type="button"
+              disabled={saving || busy}
+              onClick={() => tidy(offer)}
+            >
+              {busy ? "Starting…" : queue.length === 1 ? "Tidy up my video" : "Tidy up my videos"}
+            </button>
+            {queue.length < MAX_CLIPS ? (
+              <div className="pair">
+                <button className="soft-button" type="button" onClick={() => setFilming(true)}>
+                  Film another
+                </button>
+                {fileButton("Add another")}
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <h1 className="big-title">Hold it up and talk about it.</h1>
+            <p className="quiet">Mess up all you like. We tidy it for you.</p>
+            <button className="main-button record" type="button" onClick={() => setFilming(true)}>
+              Start filming
+            </button>
+            {fileButton("Use a video I already have")}
+          </>
+        )}
+
+        {!question ? (
+          <>
+            <div className="offer-line">
+              {complete(offer) ? (
+                <p>
+                  <strong>{offer.product}</strong>, <strong>{offer.price}</strong>
+                  <br />
+                  <span className="quiet">People should: {offer.action}</span>
+                </p>
+              ) : (
+                <p>
+                  <strong>Tell us what you sell</strong>
+                  <br />
+                  <span className="quiet">Three quick questions</span>
+                </p>
+              )}
+              <button className="outline-button" type="button" onClick={() => setStep(1)}>
+                {complete(offer) ? "Change" : "Tell us"}
+              </button>
+            </div>
+
+            {tips.length > 0 ? (
+              <div className="word-box">
+                <p className="label">From your last videos</p>
+                <p className="words">{tips[0].text}</p>
+              </div>
+            ) : null}
+
+            <button
+              className="link-button"
+              type="button"
+              aria-expanded={writing}
+              onClick={() => setWriting(!writing)}
+            >
+              {writing ? "Hide the words" : script.trim() ? "Change my words" : "Want words to read?"}
+            </button>
+            {writing ? (
+              <div className="choices">
+                <p className="quiet">They roll up the screen while you film. Start with one of these, then make it true for you.</p>
+                {STARTERS.map((starter) => (
+                  <button
+                    key={starter.label}
+                    className="soft-button"
+                    type="button"
+                    aria-pressed={script === starter.text}
+                    onClick={() => changeScript(starter.text)}
+                  >
+                    {starter.label}
+                  </button>
+                ))}
+                <textarea
+                  aria-label="Words to read"
+                  placeholder="Or type your own words here"
+                  value={script}
+                  onChange={(event) => changeScript(event.target.value)}
+                />
+              </div>
+            ) : null}
+
+            {queue.length === 0 ? (
+              <button
+                className="link-button"
+                type="button"
+                disabled={busy}
+                onClick={() => run(() => api("/api/sample", "POST"))}
+              >
+                {busy ? "Starting…" : "Show me with a pretend video"}
+              </button>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+
+      {filming ? (
+        <FilmView
+          script={script}
+          onClip={(file) => addClips([file])}
+          onClose={() => setFilming(false)}
+        />
+      ) : null}
     </div>
   );
 }

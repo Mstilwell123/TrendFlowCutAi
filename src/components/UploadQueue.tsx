@@ -18,12 +18,6 @@ export type QueueItem = {
   uploadId?: string;
 };
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-}
-
 export function UploadQueue({
   items,
   onPause,
@@ -39,64 +33,85 @@ export function UploadQueue({
 }) {
   if (items.length === 0) return null;
   return (
-    <div className="upload-queue" aria-live="polite">
-      <strong>Captured clips</strong>
-      <p className="muted">Large phone videos upload in pieces and can resume if the connection drops.</p>
-      <ul>
-        {items.map((item) => (
-          <li key={item.localId} className="upload-item">
-            <div className="upload-item-top">
+    <ul className="clip-list">
+      {items.map((item, index) => {
+        const name = `Video ${index + 1}`;
+        return (
+          <li key={item.localId}>
+            <div className="clip-top">
               <div>
-                <strong>{item.name}</strong>
-                <div className="muted">
-                  {formatSize(item.size)} · {labelFor(item)}
+                <strong>{name}</strong>
+                <div className="small-note" role="status">
+                  {labelFor(item)}
                 </div>
               </div>
-              <div className="upload-item-actions">
+              <div className="clip-buttons">
                 {item.status === "uploading" ? (
-                  <button className="chip" type="button" onClick={() => onPause(item.localId)}>
+                  <button
+                    className="link-button"
+                    type="button"
+                    aria-label={`Pause ${name}`}
+                    onClick={() => onPause(item.localId)}
+                  >
                     Pause
                   </button>
                 ) : null}
                 {item.status === "paused" ? (
-                  <button className="chip" type="button" onClick={() => onResume(item.localId)}>
-                    Resume
+                  <button
+                    className="link-button"
+                    type="button"
+                    aria-label={`Keep saving ${name}`}
+                    onClick={() => onResume(item.localId)}
+                  >
+                    Keep going
                   </button>
                 ) : null}
                 {item.status === "error" || item.status === "cancelled" ? (
-                  <button className="chip" type="button" onClick={() => onRetry(item.localId)}>
-                    Retry
+                  <button
+                    className="link-button"
+                    type="button"
+                    aria-label={`Try ${name} again`}
+                    onClick={() => onRetry(item.localId)}
+                  >
+                    Try again
                   </button>
                 ) : null}
-                {item.status !== "done" ? (
-                  <button className="chip" type="button" onClick={() => onCancel(item.localId)}>
-                    Cancel
+                {item.status !== "cancelled" ? (
+                  <button
+                    className="link-button"
+                    type="button"
+                    aria-label={`Remove ${name}`}
+                    onClick={() => onCancel(item.localId)}
+                  >
+                    Remove
                   </button>
                 ) : null}
               </div>
             </div>
-            <div
-              className="upload-bar"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={item.percent}
-            >
-              <span style={{ width: `${item.percent}%` }} />
-            </div>
-            {item.error ? <p className="seller-error">{item.error}</p> : null}
+            {item.status === "uploading" || item.status === "paused" ? (
+              <div
+                className="progress"
+                role="progressbar"
+                aria-label={`Saving ${name}`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={item.percent}
+              >
+                <span style={{ width: `${item.percent}%` }} />
+              </div>
+            ) : null}
           </li>
-        ))}
-      </ul>
-    </div>
+        );
+      })}
+    </ul>
   );
 }
 
 function labelFor(item: QueueItem): string {
-  if (item.status === "queued") return "Waiting";
-  if (item.status === "uploading") return `${item.percent}%`;
+  if (item.status === "queued") return "Waiting to save";
+  if (item.status === "uploading") return `Saving, ${item.percent}% done`;
   if (item.status === "paused") return `Paused at ${item.percent}%`;
-  if (item.status === "done") return "Ready";
-  if (item.status === "cancelled") return "Cancelled";
-  return "Needs retry";
+  if (item.status === "done") return "Saved";
+  if (item.status === "cancelled") return "Removed";
+  return `It didn’t save. ${item.error || "Check your internet, then try again."}`;
 }

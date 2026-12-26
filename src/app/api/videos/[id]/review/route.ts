@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/http";
+import { privacyExportBlock } from "@/lib/privacy/gate";
 import { getVideo, insertReview, updateVideo } from "@/lib/repo";
 import { safeId } from "@/lib/storage";
 
@@ -37,6 +38,8 @@ export async function POST(
   });
 
   if (body.decision === "approve") {
+    const blocked = await privacyExportBlock(id);
+    if (blocked) return jsonError(blocked, 409);
     updateVideo(id, {
       status: "approved",
       approved_version: video.version,

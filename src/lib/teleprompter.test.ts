@@ -88,7 +88,7 @@ describe("teleprompter speed", () => {
     const afterStep = nextScrollTop({
       scrollTop: 0,
       maxScroll: 400,
-      elapsedMs: 900,
+      elapsedMs: 2600,
       speed: SPEED_PRESETS.medium,
       playing: true,
       reducedMotion: true,

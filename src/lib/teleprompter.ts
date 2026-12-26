@@ -28,15 +28,14 @@ const FONT_PX: Record<TeleprompterFontSize, number> = {
   xl: 32,
 };
 
-const REDUCED_MOTION_STEP_MS = 800;
-
 export function clampSpeed(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_TELEPROMPTER_PREFS.speed;
   return Math.min(10, Math.max(1, Math.round(value)));
 }
 
+/** Medium is about 14px a second, close to normal talking pace on a phone. */
 export function speedToPxPerSec(speed: number): number {
-  return 8 + clampSpeed(speed) * 6;
+  return 2 + clampSpeed(speed) * 2;
 }
 
 export function fontSizePx(size: TeleprompterFontSize): number {
@@ -61,8 +60,8 @@ export function nextScrollTop(input: {
   if (!input.playing || input.elapsedMs <= 0 || maxScroll === 0) return current;
 
   if (input.reducedMotion) {
-    if (input.elapsedMs < REDUCED_MOTION_STEP_MS) return current;
-    const line = Math.max(24, Math.round(fontSizePx("lg") * 1.35));
+    const line = Math.round(fontSizePx("lg") * 1.35);
+    if ((speedToPxPerSec(input.speed) * input.elapsedMs) / 1000 < line) return current;
     return Math.min(maxScroll, current + line);
   }
 
