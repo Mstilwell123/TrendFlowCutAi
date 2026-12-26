@@ -6,6 +6,7 @@ export function ensureDataDirs() {
   for (const dir of [
     config.dataDir,
     path.join(config.dataDir, "uploads"),
+    path.join(config.dataDir, "uploads", "sessions"),
     path.join(config.dataDir, "work"),
     path.join(config.dataDir, "outputs"),
     path.join(config.dataDir, "kits"),

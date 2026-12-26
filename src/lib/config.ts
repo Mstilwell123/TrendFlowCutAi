@@ -18,6 +18,8 @@ export const config = {
     path.join(process.cwd(), "models", "silero_vad.onnx"),
   editorMaxMinutes: envNumber("EDITOR_MAX_MINUTES", 15),
   editorMaxMb: envNumber("EDITOR_MAX_MB", 500),
+  chunkedMaxMb: envNumber("CHUNKED_MAX_MB", 8192),
+  uploadChunkMb: envNumber("UPLOAD_CHUNK_MB", 4),
   jobMaxRetries: envNumber("JOB_MAX_RETRIES", 2),
   dailySpendCapUsd: envNumber("DAILY_SPEND_CAP_USD", 25),
   publicBillingEnabled: process.env.PUBLIC_BILLING_ENABLED === "true",

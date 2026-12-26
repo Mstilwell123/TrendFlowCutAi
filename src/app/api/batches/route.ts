@@ -15,6 +15,7 @@ import {
   updateBatch,
 } from "@/lib/seller/store";
 import { ensureDataDirs, videoDir } from "@/lib/storage";
+import { consumeUpload, getUploadStatus } from "@/lib/uploads/chunked";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -32,6 +33,14 @@ async function processBatch(videoIds: string[], batchId: string) {
   }
 }
 
+function offerFrom(product: unknown, price: unknown, action: unknown) {
+  return {
+    product: String(product || "").trim(),
+    price: String(price || "").trim(),
+    action: String(action || "").trim(),
+  };
+}
+
 export async function GET() {
   const batch = latestBatch();
   return NextResponse.json({ batch: batch || null });
@@ -39,16 +48,94 @@ export async function GET() {
 
 export async function POST(request: Request) {
   ensureDataDirs();
+  const contentType = request.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    return createBatchFromUploads(request);
+  }
+  return createBatchFromForm(request);
+}
+
+async function createBatchFromUploads(request: Request) {
+  const body = (await request.json()) as {
+    uploadIds?: string[];
+    product?: string;
+    price?: string;
+    action?: string;
+    demoStart?: number;
+    demoEnd?: number;
+  };
+  const uploadIds = Array.isArray(body.uploadIds) ? body.uploadIds : [];
+  if (uploadIds.length === 0) return jsonError("Film a video or choose up to 10 videos.");
+  if (uploadIds.length > 10) return jsonError("A batch can hold up to 10 videos.");
+
+  const offer = offerFrom(body.product, body.price, body.action);
+  if (!offer.product || !offer.price || !offer.action) {
+    return jsonError("Add what you sell, the price, and what buyers should do.");
+  }
+
+  const used = usageMinutes();
+  if (used >= config.proposedMonthlyMinuteCap) {
+    return jsonError(
+      `Preview usage cap reached (${config.proposedMonthlyMinuteCap} minutes). Failed jobs do not count.`,
+      402,
+    );
+  }
+
+  for (const uploadId of uploadIds) {
+    try {
+      const status = getUploadStatus(uploadId);
+      if (status.status !== "complete") {
+        return jsonError("Finish uploading every video before checking the cut.");
+      }
+    } catch {
+      return jsonError("One of the uploaded videos is missing. Upload it again.");
+    }
+  }
+
+  saveOffer(offer);
+  const batchId = insertBatch(offer);
+  const videoIds: string[] = [];
+  const demoStart = Number(body.demoStart);
+  const demoEnd = Number(body.demoEnd);
+
+  for (let i = 0; i < uploadIds.length; i += 1) {
+    const uploadId = uploadIds[i];
+    const status = getUploadStatus(uploadId);
+    const videoId = uuid();
+    insertVideo({
+      id: videoId,
+      title: `${offer.product} ${i + 1}`,
+      mode: "seller",
+    });
+    const dir = videoDir(videoId);
+    const ext = path.extname(status.filename || ".webm").toLowerCase() || ".webm";
+    const dest = path.join(dir, `upload_0${ext}`);
+    consumeUpload(uploadId, dest);
+    insertSourceFile({
+      id: uuid(),
+      videoId,
+      path: dest,
+      originalName: status.filename || `video-${i + 1}${ext}`,
+      sortOrder: 0,
+    });
+    if (Number.isFinite(demoStart) && Number.isFinite(demoEnd) && demoEnd > demoStart) {
+      replaceDemoMarkers(videoId, [{ start: demoStart, end: demoEnd }]);
+    }
+    addBatchItem(batchId, videoId, i);
+    videoIds.push(videoId);
+  }
+
+  void processBatch(videoIds, batchId);
+  return NextResponse.json({ id: batchId, status: "processing" });
+}
+
+async function createBatchFromForm(request: Request) {
   const form = await request.formData();
   const files = form.getAll("files").filter((item): item is File => item instanceof File);
   if (files.length === 0) return jsonError("Film a video or choose up to 10 videos.");
   if (files.length > 10) return jsonError("A batch can hold up to 10 videos.");
 
-  const offer = {
-    product: String(form.get("product") || "").trim(),
-    price: String(form.get("price") || "").trim(),
-    action: String(form.get("action") || "").trim(),
-  };
+  const offer = offerFrom(form.get("product"), form.get("price"), form.get("action"));
   if (!offer.product || !offer.price || !offer.action) {
     return jsonError("Add what you sell, the price, and what buyers should do.");
   }
@@ -66,7 +153,9 @@ export async function POST(request: Request) {
     const ext = path.extname(file.name || "").toLowerCase() || ".webm";
     if (!ALLOWED.has(ext)) return jsonError(`Unsupported file type: ${file.name}`);
     if (file.size > maxBytes) {
-      return jsonError(`Each video must be under ${config.editorMaxMb} MB`);
+      return jsonError(
+        `This video is over ${config.editorMaxMb} MB. Use the Talk page uploader so it can send in pieces.`,
+      );
     }
   }
 
