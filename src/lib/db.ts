@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS videos (
   version INTEGER NOT NULL DEFAULT 0,
   approved_version INTEGER,
   caption_style TEXT NOT NULL DEFAULT 'clean',
+  motion_title TEXT NOT NULL DEFAULT 'none',
+  privacy_json TEXT,
+  privacy_ack INTEGER NOT NULL DEFAULT 0,
+  contact_sheet_json TEXT,
   error TEXT,
   providers_json TEXT,
   transcript_json TEXT,
@@ -241,12 +245,43 @@ const SAMPLE_RESEARCH = [
   },
 ];
 
+const SELLER_TRUST_COLUMNS: { name: string; ddl: string }[] = [
+  { name: "motion_title", ddl: "TEXT NOT NULL DEFAULT 'none'" },
+  { name: "privacy_json", ddl: "TEXT" },
+  { name: "privacy_ack", ddl: "INTEGER NOT NULL DEFAULT 0" },
+  { name: "contact_sheet_json", ddl: "TEXT" },
+];
+
+function videoColumns(database: Database): Set<string> {
+  const rows = database.prepare("PRAGMA table_info(videos)").all() as { name: string }[];
+  return new Set(rows.map((row) => row.name));
+}
+
+export function migrateSellerTrustUp(database: Database = getDb()): void {
+  const existing = videoColumns(database);
+  for (const column of SELLER_TRUST_COLUMNS) {
+    if (!existing.has(column.name)) {
+      database.exec(`ALTER TABLE videos ADD COLUMN ${column.name} ${column.ddl}`);
+    }
+  }
+}
+
+export function migrateSellerTrustDown(database: Database = getDb()): void {
+  const existing = videoColumns(database);
+  for (const column of [...SELLER_TRUST_COLUMNS].reverse()) {
+    if (existing.has(column.name)) {
+      database.exec(`ALTER TABLE videos DROP COLUMN ${column.name}`);
+    }
+  }
+}
+
 export function getDb(): Database {
   if (db) return db;
   ensureDataDirs();
   db = new Database(config.dbPath);
   db.pragma("journal_mode = WAL");
   db.exec(SCHEMA);
+  migrateSellerTrustUp(db);
   const count = db.prepare("SELECT COUNT(*) AS n FROM research_items").get() as {
     n: number;
   };

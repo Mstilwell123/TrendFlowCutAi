@@ -3,9 +3,15 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { ContactSheet } from "@/components/ContactSheet";
 import { LiveCutEditor, type LiveSegment } from "@/components/LiveCutEditor";
+import { MotionTitlePicker, MotionTitlePreview } from "@/components/MotionTitlePreview";
+import { PrivacyGuard } from "@/components/PrivacyGuard";
 import { StepNav } from "@/components/StepNav";
+import type { ContactSheetMeta } from "@/lib/edit/contactSheet";
 import { EXPORT_QUALITIES, type ExportQuality } from "@/lib/edit/cutFilter";
+import type { MotionTitleId } from "@/lib/motion/titles";
+import { privacyNeedsReview, type PrivacyScanResult } from "@/lib/privacy/scan";
 
 type Token = {
   text: string;
@@ -29,11 +35,17 @@ type VideoPayload = {
   tokens: Token[];
   activeCutText: string;
   tightness: "relaxed" | "normal" | "tight";
+  captionStyle: string;
+  motionTitle: string;
+  privacy: PrivacyScanResult;
+  privacyAck: boolean;
+  contactSheet: ContactSheetMeta;
+  contactSheetMedia: string;
   versions: { id: string; label: string; media: string; opening: string }[];
 };
 
 type BatchPayload = {
-  batch: { id: string; status: string };
+  batch: { id: string; status: string; product: string; price: string; action: string };
   videos: VideoPayload[];
 };
 
@@ -74,7 +86,12 @@ function CheckInner() {
     start();
     const timer = setInterval(() => {
       const id = batchId || data?.batch.id;
-      const unfinished = data?.videos.some((item) => item.versions.length < 3);
+      const unfinished = data?.videos.some(
+        (item) =>
+          item.versions.length < 3 ||
+          !item.privacy.scannedAt ||
+          item.contactSheet.status === "loading",
+      );
       if (id && (unfinished || !data)) load(id);
     }, 2500);
     return () => clearInterval(timer);
@@ -82,9 +99,36 @@ function CheckInner() {
   }, [batchId]);
 
   const video = data?.videos.find((item) => item.id === activeId) || data?.videos[0];
+
+  useEffect(() => {
+    if (!video || !data) return;
+    const needsScan = Boolean(video.duration) && !video.privacy.scannedAt;
+    const needsSheet =
+      Boolean(video.sourceMedia) && video.contactSheet.status === "loading";
+    if (!needsScan && !needsSheet) return;
+    const run = async () => {
+      if (needsScan) {
+        await fetch(`/api/videos/${video.id}/privacy?rescan=1`);
+      }
+      if (needsSheet) {
+        await fetch(`/api/videos/${video.id}/contact-sheet?meta=1`);
+      }
+      await load(data.batch.id);
+    };
+    void run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [video?.id, video?.privacy.scannedAt, video?.contactSheet.status, data?.batch.id]);
   const readyCount = data?.videos.filter((item) => item.versions.length === 3).length || 0;
   const total = data?.videos.length || 0;
   const editingIndex = Math.min(readyCount + (readyCount < total ? 1 : 0), Math.max(total, 1));
+  const privacyBlock =
+    video && privacyNeedsReview(video.privacy, video.privacyAck)
+      ? !video.privacy.scannedAt
+        ? "Privacy scan is still running."
+        : video.privacy.status === "error"
+          ? "Privacy scan hit an error. Review it before export."
+          : "Sensitive info was flagged. Review, redact, or acknowledge it before export."
+      : null;
 
   const queueLabel = useMemo(() => {
     if (!data) return "";
@@ -92,8 +136,36 @@ function CheckInner() {
     return `Editing ${editingIndex} of ${total}`;
   }, [data, editingIndex, readyCount, total]);
 
+  async function saveLook(patch: { captionStyle?: string; motionTitle?: string }) {
+    if (!video || !data) return;
+    setBusy(true);
+    await fetch(`/api/videos/${video.id}/look`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    await load(data.batch.id);
+    setBusy(false);
+  }
+
+  async function privacyAction(action: "ack" | "redact" | "rescan") {
+    if (!video || !data) return;
+    setBusy(true);
+    await fetch(`/api/videos/${video.id}/privacy`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    await load(data.batch.id);
+    setBusy(false);
+  }
+
   async function exportBatch() {
     if (!data) return;
+    if (privacyBlock) {
+      setQueueNote(privacyBlock);
+      return;
+    }
     setBusy(true);
     setQueueNote(`Editing 1 of ${data.videos.length}`);
     const response = await fetch(`/api/batches/${data.batch.id}/export`, {
@@ -155,6 +227,18 @@ function CheckInner() {
           demos={video.demos}
           busy={busy}
           onBusy={setBusy}
+          overlay={
+            <MotionTitlePreview
+              preset={video.motionTitle}
+              hook={(video.activeCutText || video.title).split(/[.!?]/)[0] || video.title}
+              product={data.batch.product}
+              price={data.batch.price}
+              action={data.batch.action}
+            />
+          }
+          exportBlocked={privacyBlock}
+          captionStyle={video.captionStyle}
+          motionTitle={video.motionTitle}
           onReload={async () => {
             await load(data.batch.id);
           }}
@@ -162,6 +246,28 @@ function CheckInner() {
       ) : (
         <p className="muted">Waiting for the source video.</p>
       )}
+
+      <div className="upgrade-grid" style={{ marginTop: 16 }}>
+        <PrivacyGuard
+          scan={video.privacy}
+          acknowledged={video.privacyAck}
+          busy={busy}
+          onAck={() => void privacyAction("ack")}
+          onRedact={() => void privacyAction("redact")}
+          onRescan={() => void privacyAction("rescan")}
+        />
+        <ContactSheet
+          sheet={video.contactSheet}
+          imageSrc={`${video.contactSheetMedia}?t=${video.contactSheet.frames.length}`}
+        />
+        <MotionTitlePicker
+          captionStyle={video.captionStyle}
+          motionTitle={video.motionTitle}
+          busy={busy}
+          onCaptionStyle={(style) => void saveLook({ captionStyle: style })}
+          onMotionTitle={(preset: MotionTitleId) => void saveLook({ motionTitle: preset })}
+        />
+      </div>
 
       {video.versions.length > 0 ? (
         <div className="card" style={{ marginTop: 16 }}>
@@ -189,9 +295,10 @@ function CheckInner() {
             ))}
           </select>
         </label>
-        <button className="btn" type="button" disabled={busy} onClick={exportBatch}>
+        <button className="btn" type="button" disabled={busy || Boolean(privacyBlock)} onClick={exportBatch}>
           Export all {total} video{total === 1 ? "" : "s"}
         </button>
+        {privacyBlock ? <p className="seller-error">{privacyBlock}</p> : null}
         {queueNote ? <p className="muted">{queueNote}</p> : null}
       </div>
 

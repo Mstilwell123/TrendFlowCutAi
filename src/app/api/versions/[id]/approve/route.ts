@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { v4 as uuid } from "uuid";
 import { jsonError } from "@/lib/http";
 import { getVideo, updateVideo, upsertKit } from "@/lib/repo";
+import { privacyExportBlock } from "@/lib/privacy/gate";
 import { currentApprovalHash } from "@/lib/seller/currentHash";
 import { approveVersion, getEditVersion, listDrafts } from "@/lib/seller/store";
 import { safeId } from "@/lib/storage";
@@ -22,6 +23,8 @@ export async function POST(
   if (!version || !version.output_path) {
     return jsonError("This version is not ready to approve", 404);
   }
+  const blocked = await privacyExportBlock(version.video_id);
+  if (blocked) return jsonError(blocked, 409);
   const hash = currentApprovalHash(id);
   if (!hash) return jsonError("Could not lock this video and its captions");
 

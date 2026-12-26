@@ -4,9 +4,9 @@ TrendFlow.ai lets a seller talk, approve, and send. The main path is Talk, Appro
 
 ## What this preview does
 
-1. Talk: film in the browser or upload up to 10 videos, and answer what you sell, the price, and what buyers should do.
-2. Approve a batch on one screen. Approval is tied to that exact video and its captions.
-3. Send records a dry-run for TikTok, YouTube, Instagram, Facebook, LinkedIn, and X while sending is off. The download kit is how you post until then.
+1. Talk: film in the browser or upload up to 10 videos, run a 5-second mic check, and answer what you sell, the price, and what buyers should do.
+2. Check the cut: restore cuts, review a visual contact sheet, pick caption and motion-title styles, and clear the screen-privacy scan before export.
+3. Send records a dry-run for TikTok, YouTube, Instagram, Facebook, LinkedIn, and X while sending is off. The download kit is how you post until then. Approval stays locked to the exact video and captions.
 4. Upload one clip or several clips in the editor.
 5. Transcribe with word timings.
 6. Cut silence, fillers (`um`, `uh`, `er`, repeated words), and retakes. A marked silent demo is kept.

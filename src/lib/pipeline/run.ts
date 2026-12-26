@@ -38,6 +38,7 @@ import {
 } from "../repo";
 import { videoDir } from "../storage";
 import { concatSources } from "./concat";
+import { applyVideoMotionTitle, refreshCutArtifacts } from "./artifacts";
 import { config } from "../config";
 
 export const PIPELINE_STEPS = [
@@ -136,6 +137,7 @@ export async function renderCurrentEdit(
     assPath,
     quality,
   });
+  await applyVideoMotionTitle(videoId, outputPath);
   const probe = await ffprobeJson(outputPath);
   if (jobId) {
     markStep(
@@ -298,6 +300,7 @@ export async function runPipeline(videoId: string): Promise<string> {
     if (batchForVideo(videoId)) {
       await finishSellerVersions(videoId);
     }
+    await refreshCutArtifacts(videoId);
 
     const finished = getVideo(videoId);
     if (!hasUsageForVideo(videoId) && finished?.duration_sec) {
@@ -358,11 +361,15 @@ export async function rerenderVideo(
   segments: EditSegment[],
   captionStyle?: string,
   quality?: string,
+  motionTitle?: string,
 ): Promise<void> {
   const video = getVideo(videoId);
   if (!video) throw new Error("Video not found");
   if (captionStyle) {
     updateVideo(videoId, { caption_style: captionStyle });
+  }
+  if (motionTitle) {
+    updateVideo(videoId, { motion_title: motionTitle });
   }
   replaceSegments(videoId, video.version, segments);
   updateVideo(videoId, { status: "processing", approved_version: null });
@@ -371,6 +378,7 @@ export async function rerenderVideo(
   if (batchForVideo(videoId)) {
     await finishSellerVersions(videoId);
   }
+  await refreshCutArtifacts(videoId);
 }
 
 export function newId(): string {

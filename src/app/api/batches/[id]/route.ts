@@ -3,6 +3,9 @@ import { jsonError } from "@/lib/http";
 import { getVideo, listSegments, parseTranscript } from "@/lib/repo";
 import { activeCutTranscript, transcriptTokens } from "@/lib/edit/cutTranscript";
 import { getVideoAnalysis } from "@/lib/edit/analysisStore";
+import { parseContactSheet } from "@/lib/edit/contactSheet";
+import { parseMotionTitle } from "@/lib/motion/titles";
+import { parsePrivacyScan } from "@/lib/privacy/scan";
 import { sendingState } from "@/lib/providers/bulkpublish";
 import {
   getBatch,
@@ -54,6 +57,26 @@ export async function GET(
       tokens: transcriptTokens(transcript.words, segments),
       activeCutText: activeCutTranscript(transcript.words, segments),
       tightness: getVideoAnalysis(videoId).tightness,
+      captionStyle: video?.caption_style || "clean",
+      motionTitle: parseMotionTitle(video?.motion_title),
+      privacy: parsePrivacyScan(video?.privacy_json) || {
+        status: "clean",
+        findings: [],
+        scannedAt: "",
+        sources: [],
+        ocrAvailable: false,
+        error: null,
+      },
+      privacyAck: Boolean(video?.privacy_ack),
+      contactSheet: parseContactSheet(video?.contact_sheet_json) || {
+        status: video?.source_path ? "loading" : "empty",
+        frames: [],
+        columns: 4,
+        rows: 0,
+        imagePath: null,
+        error: null,
+      },
+      contactSheetMedia: `/api/videos/${videoId}/contact-sheet`,
       versions,
     };
   });

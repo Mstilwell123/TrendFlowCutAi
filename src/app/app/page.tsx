@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { MicCheck } from "@/components/MicCheck";
 import { StepNav } from "@/components/StepNav";
 
 type Offer = { product: string; price: string; action: string };
@@ -186,6 +187,9 @@ export default function TalkPage() {
           ) : (
             <video ref={videoRef} className="seller-camera" muted playsInline hidden />
           )}
+          <div style={{ marginTop: 18, maxWidth: 360 }}>
+            <MicCheck />
+          </div>
           {files.length > 0 ? (
             <p className="muted">
               {files.length} video{files.length === 1 ? "" : "s"} ready.
