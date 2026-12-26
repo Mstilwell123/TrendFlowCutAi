@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ProviderBanner } from "@/components/ProviderBanner";
+import { UploadQueue, type QueueItem } from "@/components/UploadQueue";
+import { startResumableUpload, type ResumableUploadHandle } from "@/lib/uploads/client";
 
 type Video = {
   id: string;
@@ -13,8 +15,14 @@ type Video = {
   created_at: string;
 };
 
+function newLocalId() {
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
 export default function HomePage() {
-  const [files, setFiles] = useState<File[]>([]);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [files, setFiles] = useState<Map<string, File>>(new Map());
+  const [handles] = useState(() => new Map<string, ResumableUploadHandle>());
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,18 +39,76 @@ export default function HomePage() {
     refresh();
   }, []);
 
+  function patchItem(localId: string, patch: Partial<QueueItem>) {
+    setQueue((current) =>
+      current.map((item) => (item.localId === localId ? { ...item, ...patch } : item)),
+    );
+  }
+
+  function startUpload(localId: string, file: File) {
+    handles.get(localId)?.cancel().catch(() => undefined);
+    patchItem(localId, { status: "uploading", error: undefined });
+    const handle = startResumableUpload(file, (progress) => {
+      patchItem(localId, { percent: progress.percent, status: "uploading" });
+    });
+    handles.set(localId, handle);
+    handle.done
+      .then((result) => {
+        patchItem(localId, {
+          status: "done",
+          percent: 100,
+          uploadId: result.id,
+          error: undefined,
+        });
+      })
+      .catch((uploadError: unknown) => {
+        const message =
+          uploadError instanceof Error ? uploadError.message : "Upload failed";
+        patchItem(localId, {
+          status: message === "Upload cancelled" ? "cancelled" : "error",
+          error: message === "Upload cancelled" ? undefined : message,
+        });
+      });
+  }
+
+  function onPick(nextFiles: File[]) {
+    const nextMap = new Map(files);
+    const items: QueueItem[] = nextFiles.map((file) => {
+      const localId = newLocalId();
+      nextMap.set(localId, file);
+      return {
+        localId,
+        name: file.name || "clip.mp4",
+        size: file.size,
+        percent: 0,
+        status: "queued",
+      };
+    });
+    setFiles(nextMap);
+    setQueue(items);
+    items.forEach((item) => {
+      const file = nextMap.get(item.localId);
+      if (file) startUpload(item.localId, file);
+    });
+  }
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (files.length === 0) {
-      setError("Choose one clip or several clips.");
+    const ready = queue.filter((item) => item.status === "done" && item.uploadId);
+    if (ready.length === 0) {
+      setError("Choose one clip or several clips, then wait for the upload to finish.");
       return;
     }
     setBusy(true);
     setError(null);
-    const form = new FormData();
-    files.forEach((file) => form.append("files", file));
-    if (title.trim()) form.append("title", title.trim());
-    const response = await fetch("/api/videos", { method: "POST", body: form });
+    const response = await fetch("/api/videos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        uploadIds: ready.map((item) => item.uploadId),
+        title: title.trim() || undefined,
+      }),
+    });
     const payload = await response.json();
     setBusy(false);
     if (!response.ok) {
@@ -85,24 +151,37 @@ export default function HomePage() {
         </label>
         <label className="drop">
           <strong>Drop clips here or click to choose</strong>
-          <p className="muted">MP4, MOV, WEBM. Multi-clip uploads join in the order you pick.</p>
+          <p className="muted">MP4, MOV, WEBM. Large phone videos upload in pieces and can resume.</p>
           <input
             type="file"
             accept="video/*"
             multiple
-            onChange={(event) => setFiles(Array.from(event.target.files || []))}
+            onChange={(event) => onPick(Array.from(event.target.files || []))}
           />
-          {files.length > 0 && (
-            <p>
-              {files.length} file{files.length === 1 ? "" : "s"} selected:{" "}
-              {files.map((file) => file.name).join(", ")}
-            </p>
-          )}
         </label>
+        <UploadQueue
+          items={queue}
+          onPause={(localId) => {
+            handles.get(localId)?.pause();
+            patchItem(localId, { status: "paused" });
+          }}
+          onResume={(localId) => {
+            handles.get(localId)?.resume();
+            patchItem(localId, { status: "uploading" });
+          }}
+          onRetry={(localId) => {
+            const file = files.get(localId);
+            if (file) startUpload(localId, file);
+          }}
+          onCancel={(localId) => {
+            handles.get(localId)?.cancel().catch(() => undefined);
+            patchItem(localId, { status: "cancelled" });
+          }}
+        />
         {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
         <div className="row">
           <button className="btn" disabled={busy} type="submit">
-            {busy ? "Uploading…" : "Upload and edit"}
+            {busy ? "Starting…" : "Upload and edit"}
           </button>
         </div>
       </form>
